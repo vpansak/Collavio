@@ -73,7 +73,7 @@ home = async function() {
     $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value;loadCreators()};
     return loadCreators();
   }
-  $('#app').innerHTML=header()+`<main class="social-feed home-feed"><div class="feed-heading"><h1>Feed</h1>${user?.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':''}</div><div class="crew-local"><strong>Your talent. Your spotlight.</strong><span>Connect with creators. Build with brands.</span></div><div id="social-posts" aria-live="polite" aria-busy="true"><div class="feed-skeleton" role="status"><span class="sr-only">Loading videos</span><div class="skeleton-author"></div><div class="skeleton-video"></div></div></div></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="social-feed home-feed"><div id="social-posts" aria-live="polite" aria-busy="true"><div class="feed-skeleton" role="status"><span class="sr-only">Loading videos</span><div class="skeleton-author"></div><div class="skeleton-video"></div></div></div></main>`+footer();
   try {
     const posts=await api('/posts');
     $('#social-posts').innerHTML=posts.length?posts.map(feedPost).join(''):'<div class="empty"><b>The next story starts here.</b>Approved creators can share Instagram, YouTube, Facebook and Google Drive videos.<br><button class="btn" onclick="accountEntry()">Create your ID</button></div>';

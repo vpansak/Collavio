@@ -141,7 +141,6 @@ home = async function() {
   if(location.hash==='#explore')return searchScreen();
   await priorHome();
   $('.crew-local')?.remove();
-  const heading=$('.feed-heading');if(heading)heading.innerHTML=`<h1>Feed</h1>${user?.role==='creator'?'<button class="icon-button" aria-label="Create post" onclick="openPost()">＋</button>':''}`;
   const empty=$('#social-posts .empty');if(empty)empty.innerHTML=`<span class="empty-feed-symbol" aria-hidden="true">▤</span><b>Your feed starts here</b><p>Discover creators and the stories they share.</p>${user?.role==='creator'?'<button class="btn" onclick="openPost()">Share your first video</button>':'<a class="btn secondary" href="#explore">Explore creators</a>'}`;
 };
 card = function(creator) {
