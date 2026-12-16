@@ -1,5 +1,15 @@
 # Collavio
 
+## Creator feed and WhatsApp application flow
+
+Home now shows a feed of linked videos. Profile offers Create ID as Creator, Create ID as Brand, and sign-in for existing users. Creator registration asks for name, Instagram profile URL, WhatsApp number, phone, email, country, state/region, manually entered city and date of birth, followed by password and confirmation. Country/state choices use the `country-state-city` dataset; countries with no listed subdivisions do not require a state.
+
+After saving the account, Continue signs the creator in with pending status and opens the admin WhatsApp chat with a prefilled application message. The user must press Send in WhatsApp. Passwords are excluded from the message and saved details. The form explains which personal details will be included. The application number is the account ID and remains available to the admin in Creator Approvals. This flow does not automatically verify contact ownership.
+
+Only approved creators can publish. Profile → Post provides Instagram, YouTube, Facebook and Google Drive options followed by a video URL. Supported links appear on the profile and home feed using provider embeds; video files are not copied to Collavio. Embedding depends on public sharing, provider settings, cookies and region restrictions. Original provider controls and outbound links remain available. Existing portfolio data is reused, so this change does not require a new database migration.
+
+The original Neon schema migration and Vercel environment setup must still be completed for live signup and posts to work. The frontend remains visible when the API is unavailable, but cannot save applications without the database.
+
 A working creator marketplace with Express, vanilla JavaScript, and Neon-compatible PostgreSQL persistence (Node 24). SQLite remains available for local development. Start with `npm install && npm start`; listens on `0.0.0.0:3000`.
 
 ## Implemented

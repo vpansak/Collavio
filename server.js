@@ -139,8 +139,16 @@ async function createApp() {
       ok: true
     });
   });
+  app.get('/api/locations', (req, res) => {
+    const { Country, State } = require('country-state-city');
+    res.json(req.query.country ? State.getStatesOfCountry(String(req.query.country)).map(s => ({code:s.isoCode,name:s.name})) : Country.getAllCountries().map(c => ({code:c.isoCode,name:c.name})));
+  });
   app.post('/api/register', async (req, res) => {
-    const b = req.body;
+    const b = { ...req.body };
+    if (b.role === 'creator') {
+      try { Object.assign(b, require('./creator-registration').creatorDetails(b)); }
+      catch (error) { return res.status(400).json({error:error.message}); }
+    }
     if (!['creator', 'brand'].includes(b.role) || !b.name || !/^\S+@\S+\.\S+$/.test(b.email) || String(b.password).length < 10 || !b.terms) return res.status(400).json({
       error: 'Complete required fields, accept the terms, and use a password of at least 10 characters.'
     });
@@ -151,17 +159,16 @@ async function createApp() {
       error: 'That Instagram username is already registered.'
     });
     const uid = id();
-    await run('INSERT INTO users(id,name,email,password,role,details) VALUES(?,?,?,?,?,?)', uid, b.name, b.email.toLowerCase(), await bcrypt.hash(b.password, 12), b.role, JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k]) => !['password', 'terms'].includes(k)))));
+    await run('INSERT INTO users(id,name,email,password,role,details) VALUES(?,?,?,?,?,?)', uid, b.name, b.email.toLowerCase(), await bcrypt.hash(b.password, 12), b.role, JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k]) => !['password', 'confirmPassword', 'terms'].includes(k)))));
     if (b.role === 'creator') await run('INSERT INTO creator_profiles(id,handle,city,category,followers,views,rating,engagement,about,budget) VALUES(?,?,?,?,?,?,?,?,?,?)', uid, b.handle || b.name.toLowerCase().replace(/\W/g, ''), b.city || '', b.category || 'Lifestyle', Number(b.followers) || 0, Number(b.views) || 0, 0, Number(b.engagement) || 0, b.about || '', Number(b.budget) || 5000);
     if (b.role === 'brand') await run('INSERT INTO business_profiles VALUES(?,?,?,?)', uid, b.businessCategory || '', b.city || '', b.address || '');
     if (b.role === 'creator') for (const key of ['reels', 'youtube', 'portfolio', 'intro']) {
       if (b[key] && /^https:\/\//.test(b[key])) await run('INSERT INTO portfolio_items VALUES(?,?,?,?)', id(), uid, b[key], key);
     }
     await notify('admin', `New ${b.role} registration: ${b.name}. Approval required.`);
-    await notify(uid, 'Your registration is awaiting admin approval. Email and phone verification providers are not yet configured.');
-    res.json({
-      ok: true
-    });
+    await notify(uid, 'Your ID is under review. Posting becomes available after admin approval.');
+    await createSession(req, res, uid);
+    res.json({ok:true, applicationId:uid, status:'pending', whatsappUrl:b.role === 'creator' && b.instagramUrl ? require('./creator-registration').whatsappApplication(b, uid) : null});
   });
   app.get('/api/creators', async (req, res) => {
     let rows = await q("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,c.featured FROM creator_profiles c JOIN users u ON u.id=c.id WHERE u.status='approved'");
@@ -197,7 +204,7 @@ async function createApp() {
       notifications: await q('SELECT * FROM notifications WHERE user_id=? ORDER BY created DESC', req.user.id),
       saved: (await q('SELECT creator_id FROM saved_creators WHERE user_id=?', req.user.id)).map(x => x.creator_id),
       payments: req.user.role === 'admin' ? await q('SELECT * FROM payments') : await q('SELECT p.* FROM payments p JOIN collaboration_requests r ON r.id=p.request_id WHERE r.brand_id=?', req.user.id),
-      users: req.user.role === 'admin' ? await q('SELECT id,name,email,role,status FROM users') : [],
+      users: req.user.role === 'admin' ? await q('SELECT id,name,email,role,status,details FROM users') : [],
       profile: req.user.role === 'creator' ? await one('SELECT * FROM creator_profiles WHERE id=?', req.user.id) : null
     });
   });
@@ -284,7 +291,27 @@ async function createApp() {
       ok: true
     });
   });
+  app.get('/api/posts', async (req, res) => {
+    const rows = await q("SELECT p.*,c.handle,c.image,c.category,c.rating,u.name FROM portfolio_items p JOIN users u ON u.id=p.creator_id JOIN creator_profiles c ON c.id=u.id WHERE u.status='approved' ORDER BY p.id DESC");
+    const posts = [];
+    for (const item of rows) {
+      if (req.query.creator && item.creator_id !== req.query.creator) continue;
+      try { posts.push({...item,embed:require('./post-links').videoEmbed(item.type,item.url)}); } catch {}
+    }
+    res.json(posts.slice(0,100));
+  });
+  app.post('/api/posts', auth(['creator']), async (req, res) => {
+    if (req.user.status !== 'approved') return res.status(403).json({error:'Your ID is under review. You can post after admin approval.'});
+    const {platform,url} = req.body;
+    let embed;
+    try { embed = require('./post-links').videoEmbed(platform,url); }
+    catch (error) { return res.status(400).json({error:error.message}); }
+    const postId = Date.now().toString().padStart(16,'0') + '-' + id();
+    await run('INSERT INTO portfolio_items VALUES(?,?,?,?)',postId,req.user.id,url,platform);
+    res.status(201).json({id:postId,embed});
+  });
   app.post('/api/portfolio', auth(['creator']), async (req, res) => {
+    if (req.user.status !== 'approved') return res.status(403).json({error:'Your ID is under review.'});
     const b = req.body;
     try {
       const u = new URL(b.url);
@@ -327,7 +354,7 @@ async function createApp() {
       files: 1
     }
   });
-  app.post('/api/uploads', auth(['creator']), (req,res,next)=>{if(process.env.VERCEL)return res.status(503).json({error:'Permanent media storage is not configured yet. Add portfolio links instead.'});next()}, upload.single('file'), async (req, res) => {
+  app.post('/api/uploads', auth(['creator']), (req,res,next)=>{if(req.user.status !== 'approved')return res.status(403).json({error:'Your ID is under review.'});if(process.env.VERCEL)return res.status(503).json({error:'Permanent media storage is not configured yet. Add portfolio links instead.'});next()}, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({
       error: 'Choose a portfolio file.'
     });
