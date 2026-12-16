@@ -1,12 +1,35 @@
 {
   "version": 2,
   "builds": [
-    { "src": "server.js", "use": "@vercel/node" },
-    { "src": "public/**", "use": "@vercel/static" }
+    {
+      "src": "server.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "public/**",
+      "use": "@vercel/static"
+    }
   ],
   "routes": [
-    { "src": "/api/(.*)", "dest": "/server.js" },
-    { "src": "/media/(.*)", "dest": "/server.js" },
-    { "src": "/(.*)", "dest": "/public/$1" }
+    {
+      "src": "/api/(.*)",
+      "dest": "/server.js"
+    },
+    {
+      "src": "/media/(.*)",
+      "dest": "/server.js"
+    },
+    {
+      "src": "/(app\\.js|social\\.js|flow\\.js|style\\.css|social\\.css|flow\\.css|crew-theme\\.css|index\\.html|favicon\\.ico|robots\\.txt)$",
+      "dest": "/public/$1"
+    },
+    {
+      "src": "/([A-Za-z0-9_.]{1,30})/?$",
+      "dest": "/server.js"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/public/$1"
+    }
   ]
 }

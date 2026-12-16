@@ -24,6 +24,8 @@ function validateOnboarding(body, role, email) {
     const match = result.instagramUrl.match(/^https:\/\/(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?(?:\?[^#]*)?$/);
     if (!match || ['p','reel','reels','tv','stories','explore','accounts'].includes(match[1].toLowerCase())) throw Error('Enter your Instagram profile URL.');
     result.handle = match[1];
+  if(!require('./creator-links').publicHandle(result.handle))throw Error('This Instagram username cannot be used as a public profile link.');
+
     result.age = Number(body.age);
     if (!Number.isInteger(result.age) || result.age < 1 || result.age > 120) throw Error('Enter a valid age.');
     result.youtubeUrl = link('youtubeUrl', ['youtube.com','m.youtube.com','youtu.be']);

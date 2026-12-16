@@ -122,9 +122,11 @@ dashboard = async function() {
   try {
     const details=await api('/onboarding');
     const posts=user.role==='creator'?await api('/posts?creator='+encodeURIComponent(user.id)):[];
-    const handle=details.instagramUrl?new URL(details.instagramUrl).pathname.split('/').filter(Boolean)[0]:user.name;
-    $('#app').innerHTML=header()+`<main class="social-feed own-profile"><div class="profile-title"><h1>${esc(handle)}</h1><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><section class="profile-summary"><button class="profile-photo-button" aria-label="Change profile photo" onclick="changeProfilePhoto()">${avatarMarkup(details.photoUrl,user.name)}<span class="photo-badge" aria-hidden="true">＋</span></button><div><h2>${esc(user.name)}</h2><p>${user.role==='creator'?'Creator':'Brand'}${details.city?' · '+esc(details.city):''}</p><span>${user.role==='creator'?posts.length+(posts.length===1?' post':' posts'):esc(details.businessCategory||'')}</span></div></section><div class="profile-buttons"><button class="btn secondary" id="profile-edit">Edit profile</button>${user.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':'<a class="btn" href="#explore">Browse creators</a>'}</div><div id="my-posts">${posts.length?posts.map(feedPost).join(''):user.role==='creator'?'<div class="empty"><b>Share your first post.</b>Add a video link to show your work.</div>':'<div class="empty"><b>Find your next creator.</b>Search by name, category or location.</div>'}</div></main>`+footer();
+    const creatorLink=user.role==='creator'?await api('/creator-link').catch(()=>null):null;
+    const handle=creatorLink?.handle || (details.instagramUrl?new URL(details.instagramUrl).pathname.split('/').filter(Boolean)[0]:user.name);
+    $('#app').innerHTML=header()+`<main class="social-feed own-profile"><div class="profile-title"><h1>${esc(handle)}</h1><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><section class="profile-summary"><button class="profile-photo-button" aria-label="Change profile photo" onclick="changeProfilePhoto()">${avatarMarkup(details.photoUrl,user.name)}<span class="photo-badge" aria-hidden="true">＋</span></button><div><h2>${esc(user.name)}</h2><p>${user.role==='creator'?'Creator':'Brand'}${details.city?' · '+esc(details.city):''}</p><span>${user.role==='creator'?posts.length+(posts.length===1?' post':' posts'):esc(details.businessCategory||'')}</span></div></section><div class="profile-buttons"><button class="btn secondary" id="profile-edit">Edit profile</button>${user.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':'<a class="btn" href="#explore">Browse creators</a>'}</div>${creatorLink?`<section class="bio-link-panel"><label for="creator-bio-link">Your bio link</label><div class="bio-link-row"><input id="creator-bio-link" readonly value="${esc(location.origin+creatorLink.path)}" aria-label="Your public creator link"><button class="btn secondary" id="copy-creator-link">Copy link</button><button class="btn secondary" id="share-creator-link">Share</button></div><p>Put this in your Instagram bio so brands can send you a requirement.</p></section>`:''}<div id="my-posts">${posts.length?posts.map(feedPost).join(''):user.role==='creator'?'<div class="empty"><b>Share your first post.</b>Add a video link to show your work.</div>':'<div class="empty"><b>Find your next creator.</b>Search by name, category or location.</div>'}</div></main>`+footer();
     $('#profile-edit').onclick=()=>beginSetup(true);
+    if(creatorLink){$('#copy-creator-link').onclick=copyCreatorLink;$('#share-creator-link').onclick=shareCreatorLink;}
   }catch(error){toast(error.message)}
 };
 
@@ -159,10 +161,42 @@ async function searchScreen() {
   await draw();
 }
 
+async function copyCreatorLink() {
+  const input=$('#creator-bio-link');
+  try {await navigator.clipboard.writeText(input.value);toast('Link copied. Add it to your Instagram bio.');}
+  catch {input.focus();input.select();if(document.execCommand('copy'))toast('Link copied.');else toast('Select and copy your link.');}
+}
+async function shareCreatorLink() {
+  const url=$('#creator-bio-link').value;
+  if(!navigator.share)return copyCreatorLink();
+  try {await navigator.share({title:user.name+' · CreoMela',url})}catch(error){if(error.name!=='AbortError')copyCreatorLink()}
+}
+async function publicCreatorPage(handle) {
+  const shell=header().replace('href="#"','href="/"');
+  $('#app').innerHTML=shell+'<main class="public-creator-page"><p role="status">Loading creator…</p></main>';
+  document.body.classList.add('public-creator-view');
+  let creator;
+  try {creator=await api('/public-creators/'+encodeURIComponent(handle));}
+  catch(error){$('.public-creator-page').innerHTML=`<section class="account-card"><h1>Creator link unavailable</h1><p>${esc(error.message)}</p><a class="btn secondary" href="/">Explore CreoMela</a></section>`;return;}
+  document.title='Work with '+creator.name+' · CreoMela';
+  const avatar=creator.photoUrl?photo(creator.photoUrl):null;
+  $('.public-creator-page').innerHTML=`<section class="inquiry-identity">${avatarMarkup(avatar,creator.name)}<div><span class="eyebrow">WORK WITH</span><h1>${esc(creator.name)}</h1><p>@${esc(creator.handle)}${creator.city?' · '+esc(creator.city):''}</p></div></section><section class="account-card inquiry-card"><h2>Tell us what you have in mind</h2><p>A short brief is enough to get started. No account needed.</p><form id="creator-inquiry"><label for="inquiry-company">Company / name <span>(optional)</span></label><input id="inquiry-company" name="companyName" maxlength="120" autocomplete="organization"><label for="inquiry-requirements">What video do you need? *</label><textarea id="inquiry-requirements" name="requirements" rows="3" maxlength="3000" placeholder="Your product, video idea and anything the creator should know" required></textarea><div class="inquiry-fields"><div><label for="inquiry-phone">Calling number *</label><input id="inquiry-phone" name="phone" type="tel" autocomplete="tel" maxlength="25" required></div><div><label for="inquiry-whatsapp">WhatsApp number *</label><input id="inquiry-whatsapp" name="whatsapp" type="tel" maxlength="25" required></div><div><label for="inquiry-email">Email *</label><input id="inquiry-email" name="email" type="email" autocomplete="email" maxlength="254" required></div><div><label for="inquiry-budget">Budget (₹) *</label><input id="inquiry-budget" name="budget" type="number" min="1" max="1000000000" step="1" placeholder="Your estimated budget" required></div></div><label for="inquiry-website">Company website <span>(optional)</span></label><input id="inquiry-website" name="website" type="text" inputmode="url" maxlength="1000" placeholder="company.com"><label for="inquiry-more">More details <span>(optional)</span></label><textarea id="inquiry-more" name="additionalDetails" rows="5" maxlength="5000" placeholder="Anything else you would like us to know"></textarea><p class="tiny">Your requirement and contact details will be saved for ${esc(creator.name)}, then WhatsApp will open to the CreoMela team with your message. Review it and tap Send.</p><p class="error" id="inquiry-error" role="alert"></p><button class="btn" type="submit">Send requirement</button></form></section>`;
+  $('#creator-inquiry').onsubmit=async event=>{
+    event.preventDefault();const button=event.target.querySelector('[type=submit]');button.disabled=true;button.textContent='Sending…';
+    try {
+      const result=await api('/public-creators/'+encodeURIComponent(creator.handle)+'/inquiries',{method:'POST',body:JSON.stringify({...Object.fromEntries(new FormData(event.target)),creatorId:creator.id})});
+      $('.inquiry-card').innerHTML=`<div class="inquiry-success" role="status"><span aria-hidden="true">✓</span><h2>Requirement received</h2><p>Your request for ${esc(creator.name)} has been saved with the CreoMela team.</p><p class="tiny">Reference: ${esc(result.reference)}</p><a href="${esc(result.whatsappUrl)}" class="btn">Open WhatsApp</a><p class="tiny">Your request is saved. Tap Send in WhatsApp to share it with our team.</p><a href="/" class="text-button">Explore creators</a></div>`;
+      location.assign(result.whatsappUrl);
+    }catch(error){$('#inquiry-error').textContent=error.message;button.disabled=false;button.textContent='Send requirement'}
+  };
+}
+
 route = async function() {
   feedVideoObserver?.disconnect();
   document.querySelectorAll('video.native-video').forEach(video=>video.pause());
   try {
+    const publicMatch=location.pathname.match(/^\/([a-z0-9._]{1,30})\/?$/i);
+    if(publicMatch)return publicCreatorPage(publicMatch[1]);
     if(location.hash.startsWith('#auth-error=')){
       const code=location.hash.slice(12);history.replaceState(null,'','/#dashboard');
       const messages={'account-exists':'This email already has a password account. Log in with your password, then connect Google from your profile.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};

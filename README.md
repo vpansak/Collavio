@@ -72,3 +72,11 @@ Google sign-in uses authorization code flow with PKCE, one-time browser-bound st
 4. Use **Log in → Continue with Google**. Google login displays a setup message until all three values are configured. Never put the client secret in frontend code or commit it.
 
 Real Google end-to-end login needs your OAuth credentials and an authorized callback domain; it cannot be validated using the demo credentials. Google verifies email ownership; it does not replace mobile verification.
+
+## Creator bio links and guest inquiries
+
+Creators have a copy/share section on their profile with an origin-relative `/<username>` public link. It opens a standalone creator-branded requirement form without login. Calling and WhatsApp numbers are separate required fields; email, a short video requirement and whole-rupee budget are also required. Company/name, website and a larger More details box are optional.
+
+Submit first stores an inquiry against the canonical creator ID and handle snapshot, then opens the configured admin WhatsApp chat with a complete prefilled draft. The visitor must press Send in WhatsApp. Success includes an Open WhatsApp fallback link; storage does not depend on the visitor sending the draft. No WhatsApp API or automatic message delivery is used.
+
+Guest inquiries reuse collaboration_requests with a null brand_id and structured details, including contact fields and creator attribution. Existing user accounts are not created for guests. The admin-only GET /api/admin/inquiries endpoint is ready for a future portal; no new admin interface or schema migration is needed. Public pages never return inquiry contact data. The POST endpoint has validation and a per-IP request limit.
