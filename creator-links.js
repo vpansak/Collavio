@@ -23,7 +23,30 @@ function validateInquiry(body) {
     try{const url=new URL(/^[a-z][a-z0-9+.-]*:/i.test(website)?website:'https://'+website);if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error();website=url.href}
     catch{throw Error('Enter a valid company website, or leave it blank.')}
   }
-  return {requirements,companyName,phone,email,whatsapp,website,additionalDetails,budget,currency:'INR'};
+  let companyInstagram=text('companyInstagram',1000);
+  if(companyInstagram){
+    try{
+      let handle=companyInstagram.replace(/^@/,'');
+      if(companyInstagram.includes('/')){const url=new URL(/^https?:\/\//i.test(companyInstagram)?companyInstagram:'https://'+companyInstagram);if(!['https:','http:'].includes(url.protocol)||!['instagram.com','www.instagram.com'].includes(url.hostname.toLowerCase())||url.username||url.password||url.port)throw Error();const parts=url.pathname.split('/').filter(Boolean);if(parts.length!==1)throw Error();handle=parts[0]}
+      if(!/^[a-z0-9._]{1,30}$/i.test(handle)||['.','..','p','reel','reels','tv','stories','explore','direct','accounts'].includes(handle.toLowerCase()))throw Error();
+      companyInstagram='https://www.instagram.com/'+handle.toLowerCase()+'/';
+    }catch{throw Error('Enter a company Instagram username or profile link, or leave it blank.')}
+  }
+  let companySocials=[];
+  const hasSocialMedia=body.hasSocialMedia==='yes'?'yes':body.hasSocialMedia==='no'?'no':'';
+  if(body.companySocials!==undefined&&!Array.isArray(body.companySocials))throw Error('Enter valid company social links.');
+  if(hasSocialMedia!=='no'&&body.companySocials){
+    if(body.companySocials.length>20)throw Error('Add up to 20 company social links.');
+    companySocials=body.companySocials.map(link=>{
+      if(!link||typeof link.platform!=='string'||typeof link.url!=='string'||!['Instagram','Facebook','YouTube','Other'].includes(link.platform))throw Error('Choose a platform for each company social link.');
+      const raw=link.url.trim();if(!raw||raw.length>1000)throw Error('Enter each company social link, or remove its empty row.');
+      try{const url=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw);if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!url.hostname.includes('.'))throw Error();const hosts={Instagram:['instagram.com','www.instagram.com'],Facebook:['facebook.com','www.facebook.com','m.facebook.com','fb.com','www.fb.com'],YouTube:['youtube.com','www.youtube.com','m.youtube.com','youtu.be']};if(hosts[link.platform]&&!hosts[link.platform].includes(url.hostname.toLowerCase()))throw Error();return {platform:link.platform,url:url.href}}
+      catch{throw Error('Enter a valid '+link.platform+' link, or choose Other.')}
+    });
+  }
+  if(!companySocials.length&&companyInstagram&&hasSocialMedia!=='no')companySocials=[{platform:'Instagram',url:companyInstagram}];
+  if(hasSocialMedia==='yes'&&!companySocials.length)throw Error('Add a company social link, or choose No.');
+  return {requirements,companyName,phone,email,whatsapp,website,companyInstagram,hasSocialMedia,companySocials,additionalDetails,budget,currency:'INR'};
 }
 function installCreatorLinks(app,db,auth) {
   const creator=async handle=>{
@@ -64,7 +87,7 @@ function installCreatorLinks(app,db,auth) {
       for(const admin of await db.prepare("SELECT id FROM users WHERE role='admin'").all())await db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run(crypto.randomUUID(),admin.id,profile.isCategory?`New category inquiry ${reference}: ${profile.name}.`:`New creator-link inquiry ${reference} for ${profile.name} (@${profile.handle}).`);
     });
     await require('./lead-tracking').mutateVisit(db,req.body.visitToken,profile.id,data=>{data.submittedReference=reference;data.draft={...details};data.consent=true}).catch(()=>{});
-    const message=['CreoMela collaboration request',`Reference: ${reference}`,profile.isCategory?`Category: ${profile.name}${details.categoryDescription?' · '+details.categoryDescription:''}`:`Creator: ${profile.name} (@${profile.handle})`,`Company / name: ${details.companyName || 'Not provided'}`,`Requirement: ${details.requirements}`,`Calling number: ${details.phone}`,`WhatsApp number: ${details.whatsapp}`,`Email: ${details.email}`,`Budget: INR ${details.budget}`,`Website: ${details.website || 'Not provided'}`,`More details: ${details.additionalDetails || 'Not provided'}`].join('\n');
+    const message=['CreoMela collaboration request',`Reference: ${reference}`,profile.isCategory?`Category: ${profile.name}${details.categoryDescription?' · '+details.categoryDescription:''}`:`Creator: ${profile.name} (@${profile.handle})`,`Company / name: ${details.companyName || 'Not provided'}`,`Requirement: ${details.requirements}`,`Calling number: ${details.phone}`,`WhatsApp number: ${details.whatsapp}`,`Email: ${details.email}`,`Budget: INR ${details.budget}`,`Company social media: ${details.companySocials.length?details.companySocials.map(link=>link.platform+': '+link.url).join('\n'):'Not provided'}`,`Website: ${details.website || 'Not provided'}`,`More details: ${details.additionalDetails || 'Not provided'}`].join('\n');
     const number=await require('./admin-access').inquiryNumber(db);
     res.status(201).json({ok:true,reference,whatsappUrl:'https://wa.me/'+number+'?text='+encodeURIComponent(message)});
   };

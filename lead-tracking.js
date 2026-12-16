@@ -18,8 +18,9 @@ async function mutateVisit(db,token,creatorId,change){
  return false;
 }
 function draftFields(body){
- const limits={companyName:120,requirements:3000,phone:25,whatsapp:25,email:254,budget:20,website:1000,additionalDetails:5000,categoryDescription:300};
- return Object.fromEntries(Object.entries(limits).filter(([key])=>typeof body[key]==='string').map(([key,max])=>[key,body[key].trim().slice(0,max)]));
+ const limits={companyName:120,requirements:3000,phone:25,whatsapp:25,email:254,budget:20,website:1000,companyInstagram:1000,hasSocialMedia:3,additionalDetails:5000,categoryDescription:300};
+ const fields=Object.fromEntries(Object.entries(limits).filter(([key])=>typeof body[key]==='string').map(([key,max])=>[key,body[key].trim().slice(0,max)]));
+ if(Array.isArray(body.companySocials))fields.companySocials=body.companySocials.slice(0,20).map(link=>({platform:typeof link?.platform==='string'?link.platform.slice(0,30):'',url:typeof link?.url==='string'?link.url.slice(0,1000):''}));return fields;
 }
 function installLeadTracking(app,db,creator,rateLimit,namespace='public-creators'){
  const limit=rateLimit({windowMs:15*60*1000,limit:120,message:{error:'Please try again later.'}});
