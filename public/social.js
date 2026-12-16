@@ -76,13 +76,14 @@ home = async function() {
 };
 
 categoryPage = function() {
-  $('#app').innerHTML=header()+`<main class="social-feed"><h1>Find your category</h1><p>Discover creators by the content they make.</p><label for="category-search">Search categories</label><input id="category-search" type="search" placeholder="Cafe, restaurant, hotel, gaming…"><div class="more-categories" id="category-results"></div></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="social-feed"><h1>Find your category</h1><p>Discover creators by the content they make.</p><label for="category-search">Search categories</label><input id="category-search" type="search" placeholder="Cafe, restaurant, hotel, gaming…"><div class="more-categories" id="category-results"></div><button class="category-tile" id="other-category"><h3>Other</h3><span class="tiny">Describe your category →</span></button></main>`+footer();
   const draw=()=>{
     const term=$('#category-search').value.trim().toLowerCase();
-    const matches=allCategories.filter(name=>name.toLowerCase().includes(term));
+    const matches=allCategories.filter(name=>name!=='Other'&&name.toLowerCase().includes(term));
     $('#category-results').innerHTML=matches.length?matches.map(name=>`<button class="category-tile" data-category="${esc(name)}"><h3>${esc(name)}</h3><span class="tiny">Explore creators →</span></button>`).join(''):'<p>No matching categories. Try another word.</p>';
-    $('#category-results').querySelectorAll('button').forEach(button=>button.onclick=()=>{discoverySource='category';category=button.dataset.category;query='';location.hash='explore'});
+    $('#category-results').querySelectorAll('button').forEach(button=>button.onclick=()=>{location.hash='category/'+encodeURIComponent(button.dataset.category)});
   };
+  $('#other-category').onclick=()=>{location.hash='category/Other'};
   $('#category-search').oninput=draw;
   draw();
 };

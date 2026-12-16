@@ -18,12 +18,12 @@ async function mutateVisit(db,token,creatorId,change){
  return false;
 }
 function draftFields(body){
- const limits={companyName:120,requirements:3000,phone:25,whatsapp:25,email:254,budget:20,website:1000,additionalDetails:5000};
+ const limits={companyName:120,requirements:3000,phone:25,whatsapp:25,email:254,budget:20,website:1000,additionalDetails:5000,categoryDescription:300};
  return Object.fromEntries(Object.entries(limits).filter(([key])=>typeof body[key]==='string').map(([key,max])=>[key,body[key].trim().slice(0,max)]));
 }
-function installLeadTracking(app,db,creator,rateLimit){
+function installLeadTracking(app,db,creator,rateLimit,namespace='public-creators'){
  const limit=rateLimit({windowMs:15*60*1000,limit:120,message:{error:'Please try again later.'}});
- app.post('/api/public-creators/:handle/activity',limit,async(req,res)=>{
+ app.post('/api/'+namespace+'/:handle/activity',limit,async(req,res)=>{
   const profile=await creator(req.params.handle);if(!profile)return res.status(404).json({error:'Creator unavailable.'});
   const event=req.body.event;
   if(!events.has(event)&&event!=='draft')return res.status(400).json({error:'Unknown activity.'});
@@ -31,7 +31,7 @@ function installLeadTracking(app,db,creator,rateLimit){
   if(!token){
    if(!['page_open','profile_open','contact_click'].includes(event))return res.status(400).json({error:'Open the creator link first.'});
    token=crypto.randomBytes(24).toString('hex');const now=new Date().toISOString();
-   const data={id:'VIS-'+crypto.randomBytes(8).toString('hex'),creatorId:profile.id,creatorName:profile.name,creatorHandle:profile.handle,source:sourceOf(req.body.source),firstSeen:now,lastSeen:now,events:{[event]:1},consent:false,draft:null,submittedReference:null};
+   const data={id:'VIS-'+crypto.randomBytes(8).toString('hex'),creatorId:profile.id,creatorName:profile.name,creatorHandle:profile.isCategory?'':profile.handle,categoryName:profile.isCategory?profile.name:'',source:sourceOf(req.body.source),firstSeen:now,lastSeen:now,events:{[event]:1},consent:false,draft:null,submittedReference:null};
    await db.prepare('INSERT INTO platform_settings(key,value) VALUES(?,?)').run(keyFor(token),JSON.stringify(data));return res.status(201).json({visitToken:token});
   }
   const ok=await mutateVisit(db,token,profile.id,data=>{
@@ -43,6 +43,6 @@ function installLeadTracking(app,db,creator,rateLimit){
 }
 async function adminLeads(db){
  const rows=await db.prepare("SELECT value FROM platform_settings WHERE key LIKE 'lead-visit:%'").all();
- return rows.map(row=>{const d=JSON.parse(row.value);return {id:d.id,creatorId:d.creatorId,creatorName:d.creatorName,creatorHandle:d.creatorHandle,source:d.source,firstSeen:d.firstSeen,lastSeen:d.lastSeen,events:d.events,consent:d.consent,draft:d.consent?d.draft:null,submittedReference:d.submittedReference,stage:d.submittedReference?'Submitted':d.consent&&d.draft?'Draft saved':d.events.form_start?'Form started':'Opened'}}).sort((a,b)=>b.lastSeen.localeCompare(a.lastSeen));
+ return rows.map(row=>{const d=JSON.parse(row.value);return {id:d.id,creatorId:d.creatorId,creatorName:d.creatorName,creatorHandle:d.creatorHandle,categoryName:d.categoryName||'',source:d.source,firstSeen:d.firstSeen,lastSeen:d.lastSeen,events:d.events,consent:d.consent,draft:d.consent?d.draft:null,submittedReference:d.submittedReference,stage:d.submittedReference?'Submitted':d.consent&&d.draft?'Not submitted':d.events.form_start?'Form started':'Opened'}}).sort((a,b)=>b.lastSeen.localeCompare(a.lastSeen));
 }
 module.exports={installLeadTracking,mutateVisit,adminLeads,sourceOf,visitSource};

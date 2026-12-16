@@ -191,11 +191,14 @@ async function createApp() {
     res.json({ok:true, applicationId:uid, status:'approved', whatsappUrl:b.role === 'creator' && b.instagramUrl ? require('./creator-registration').whatsappApplication(b, uid) : null});
   });
   app.get('/api/creators', async (req, res) => {
-    let rows = await q("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,c.featured,u.details FROM creator_profiles c JOIN users u ON u.id=c.id WHERE u.status='approved'");
+    const suggest=req.query.suggest==='1',term=String(req.query.q||'').trim().toLowerCase().replace(/^@/,'');
+    if(suggest&&!term)return res.json([]);
+    let rows = await q("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,c.featured,u.details FROM creator_profiles c JOIN users u ON u.id=c.id WHERE u.status='approved'"+(suggest?" AND lower(u.email) NOT LIKE '%@collab.studio'":""));
     rows = rows.filter(c=>!JSON.parse(c.details || '{}').onboardingRequired).map(c=>{
       const {details,...profile}=c;const location=JSON.parse(details || '{}');
       return {...profile,image:require('./profile-photo').photoUrl(profile.id,location,profile.image),country:location.country || '',state:location.state || ''};
     }).filter(c=>(!req.query.country || c.country===req.query.country) && (!req.query.state || c.state===req.query.state));
+    if(suggest){rows=rows.filter(c=>c.handle.toLowerCase().startsWith(term)||c.name.toLowerCase().split(/\s+/).some(word=>word.startsWith(term)));rows.sort((a,b)=>a.name.localeCompare(b.name));return res.json(rows.slice(0,30))}
     const s = String(req.query.q || '').toLowerCase();
     rows = rows.filter(c => s.split(/\s+/).filter(t => !['in', 'creator', 'creators', 'a', 'the', 'and'].includes(t)).every(t => [c.name, c.handle, c.city, c.category, c.about].join(' ').toLowerCase().includes(t)) && (!req.query.category || c.category === req.query.category) && (!req.query.city || c.city === req.query.city) && (!req.query.available || c.available));
     const budgetIds = new Set(req.query.budget ? (await q('SELECT id FROM creator_profiles WHERE budget<=?', Number(req.query.budget))).map(c => c.id) : []);
