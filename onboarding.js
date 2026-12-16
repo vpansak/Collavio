@@ -46,7 +46,7 @@ async function installOnboarding(app, db, auth) {
     const row = await db.prepare('SELECT name,email,role,details FROM users WHERE id=?').get(req.user.id);
     const details = JSON.parse(row.details || '{}');
     const allowed = ['instagramUrl','whatsapp','phone','country','state','city','age','instagramFollowers','youtubeSubscribers','youtubeUrl','facebookFollowers','facebookUrl','website','businessCategory','onboardingRequired'];
-    res.json({...Object.fromEntries(allowed.filter(k=>details[k] !== undefined).map(k=>[k,details[k]])),name:row.name,email:row.email,role:row.role});
+    res.json({...Object.fromEntries(allowed.filter(k=>details[k] !== undefined).map(k=>[k,details[k]])),name:row.name,email:row.email,role:row.role,photoUrl:require('./profile-photo').photoUrl(req.user.id,details)});
   });
   app.post('/api/onboarding', auth(), async (req,res) => {
     let details;

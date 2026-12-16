@@ -106,6 +106,7 @@ async function createApp() {
     next();
   });
   await require('./onboarding').installOnboarding(app, db, auth);
+  require('./profile-photo').installProfilePhotos(app, db, auth);
   const createSession = async (req, res, userId) => {
     await require('./account-access').approvePendingAccount(db, await one('SELECT id,status FROM users WHERE id=?', userId));
     if (req.cookies.session) await run('DELETE FROM sessions WHERE token=?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'));
@@ -167,7 +168,7 @@ async function createApp() {
       error: 'That Instagram username is already registered.'
     });
     const uid = id();
-    await run("INSERT INTO users(id,name,email,password,role,status,details) VALUES(?,?,?,?,?,'approved',?)", uid, b.name, b.email.toLowerCase(), await bcrypt.hash(b.password, 12), b.role, JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k]) => !['password', 'confirmPassword', 'terms'].includes(k)))));
+    await run("INSERT INTO users(id,name,email,password,role,status,details) VALUES(?,?,?,?,?,'approved',?)", uid, b.name, b.email.toLowerCase(), await bcrypt.hash(b.password, 12), b.role, JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k]) => !['password', 'confirmPassword', 'terms', 'profilePhoto', 'photoUrl'].includes(k)))));
     if (b.role === 'creator') await run('INSERT INTO creator_profiles(id,handle,city,category,followers,views,rating,engagement,about,budget) VALUES(?,?,?,?,?,?,?,?,?,?)', uid, b.handle || b.name.toLowerCase().replace(/\W/g, ''), b.city || '', b.category || 'Lifestyle', Number(b.followers) || 0, Number(b.views) || 0, 0, Number(b.engagement) || 0, b.about || '', Number(b.budget) || 5000);
     if (b.role === 'brand') await run('INSERT INTO business_profiles VALUES(?,?,?,?)', uid, b.businessCategory || '', b.city || '', b.address || '');
     if (b.role === 'creator') for (const key of ['reels', 'youtube', 'portfolio', 'intro']) {
@@ -182,7 +183,7 @@ async function createApp() {
     let rows = await q("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,c.featured,u.details FROM creator_profiles c JOIN users u ON u.id=c.id WHERE u.status='approved'");
     rows = rows.filter(c=>!JSON.parse(c.details || '{}').onboardingRequired).map(c=>{
       const {details,...profile}=c;const location=JSON.parse(details || '{}');
-      return {...profile,country:location.country || '',state:location.state || ''};
+      return {...profile,image:require('./profile-photo').photoUrl(profile.id,location,profile.image),country:location.country || '',state:location.state || ''};
     }).filter(c=>(!req.query.country || c.country===req.query.country) && (!req.query.state || c.state===req.query.state));
     const s = String(req.query.q || '').toLowerCase();
     rows = rows.filter(c => s.split(/\s+/).filter(t => !['in', 'creator', 'creators', 'a', 'the', 'and'].includes(t)).every(t => [c.name, c.handle, c.city, c.category, c.about].join(' ').toLowerCase().includes(t)) && (!req.query.category || c.category === req.query.category) && (!req.query.city || c.city === req.query.city) && (!req.query.available || c.available));
@@ -198,12 +199,14 @@ async function createApp() {
     res.json(rows);
   });
   app.get('/api/creators/:id', async (req, res) => {
-    const c = await one("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified FROM creator_profiles c JOIN users u ON c.id=u.id WHERE c.id=? AND u.status='approved'", req.params.id);
-    if (!c) return res.status(404).json({
+    const c = await one("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,u.details FROM creator_profiles c JOIN users u ON c.id=u.id WHERE c.id=? AND u.status='approved'", req.params.id);
+    if (!c || JSON.parse(c.details || '{}').onboardingRequired) return res.status(404).json({
       error: 'Creator not found.'
     });
+    const {details,...publicProfile}=c;
     res.json({
-      ...c,
+      ...publicProfile,
+      image:require('./profile-photo').photoUrl(c.id,details,c.image),
       portfolio: await q('SELECT * FROM portfolio_items WHERE creator_id=?', c.id),
       reviews: await q('SELECT rating,comment,created FROM reviews WHERE creator_id=?', c.id)
     });
@@ -305,11 +308,13 @@ async function createApp() {
     });
   });
   app.get('/api/posts', async (req, res) => {
-    const rows = await q("SELECT p.*,c.handle,c.image,c.category,c.rating,u.name FROM portfolio_items p JOIN users u ON u.id=p.creator_id JOIN creator_profiles c ON c.id=u.id WHERE u.status='approved' ORDER BY p.id DESC");
+    const rows = await q("SELECT p.*,c.handle,c.image,c.category,c.rating,u.name,u.details FROM portfolio_items p JOIN users u ON u.id=p.creator_id JOIN creator_profiles c ON c.id=u.id WHERE u.status='approved' ORDER BY p.id DESC");
     const posts = [];
     for (const item of rows) {
       if (req.query.creator && item.creator_id !== req.query.creator) continue;
-      try { posts.push({...item,embed:require('./post-links').videoEmbed(item.type,item.url)}); } catch {}
+      const {details,...publicPost}=item;
+      if(JSON.parse(details || '{}').onboardingRequired)continue;
+      try { posts.push({...publicPost,image:require('./profile-photo').photoUrl(item.creator_id,details,item.image),embed:require('./post-links').videoEmbed(item.type,item.url)}); } catch {}
     }
     res.json(posts.slice(0,100));
   });

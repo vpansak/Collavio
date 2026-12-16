@@ -14,6 +14,9 @@ test('creator signup validates location, profile URL, birth date and matching pa
 });
 
 test('video embeds accept each selected provider and reject mismatched and unsafe links',()=>{
+  assert.equal(videoEmbed('Direct video','https://media.example.com/original.mp4?token=test'),'https://media.example.com/original.mp4?token=test');
+  assert.throws(()=>videoEmbed('Direct video','https://instagram.com/reel/abc/'));
+  assert.throws(()=>videoEmbed('Direct video','http://media.example.com/original.mp4'));
   for(const [platform,url] of [['Instagram','https://www.instagram.com/reel/ABC123/'],['YouTube','https://youtu.be/abcdefghijk'],['Facebook','https://www.facebook.com/reel/123456789/'],['Google Drive','https://drive.google.com/file/d/abcdefghijk/view']])assert.match(videoEmbed(platform,url),/^https:\/\//);
   for(const [platform,url] of [['YouTube','https://youtube.com.evil.test/watch?v=abcdefghijk'],['YouTube','javascript:alert(1)'],['Instagram','https://youtube.com/watch?v=abcdefghijk'],['Google Drive','https://drive.google.com/']])assert.throws(()=>videoEmbed(platform,url));
 });

@@ -2,7 +2,7 @@
 const priorHome = home;
 const priorRoute = route;
 window.removeEventListener('hashchange', priorRoute);
-let setupValues = {}, setupStep = 0, authEmail = '', authSignup = false;
+let setupValues = {}, setupStep = 0, authEmail = '', authSignup = false, setupEditing = false;
 
 header = function() {
   return `<header class="app-top"><a class="logo" href="#"><span class="brandmark" aria-hidden="true">CM</span><span class="wordmark">CreoMela</span></a></header>`;
@@ -49,9 +49,10 @@ function setupSelect(name,label,values,required=true) {
 }
 async function beginSetup(edit = false) {
   if(!user)return authScreen();
-  try {setupValues=await api('/onboarding');setupValues.email='';setupStep=0;await setupScreen(edit)}catch(error){toast(error.message)}
+  try {setupValues=await api('/onboarding');if(!setupValues.country)setupValues.country='IN';if(!edit)setupValues.email='';setupStep=0;await setupScreen(edit)}catch(error){toast(error.message)}
 }
 async function setupScreen(edit = false) {
+  setupEditing=edit;
   const creator=user.role==='creator';
   const countries=await api('/locations');
   const states=setupValues.country?await api('/locations?country='+encodeURIComponent(setupValues.country)):[];
@@ -62,7 +63,7 @@ async function setupScreen(edit = false) {
   }else{
     fields=setupField('name',creator?'Full name':'Brand name','text',true)+(creator?setupField('instagramUrl','Instagram profile URL','url',true):'')+(creator?setupField('whatsapp','WhatsApp number','tel',true)+setupField('phone','Contact number','tel',true):setupField('phone','Brand contact number','tel',true)+setupField('whatsapp','WhatsApp number','tel',true))+setupField('email','Email','email',true)+(creator?setupField('age','Age','number',true):setupField('website','Brand website (optional)','url')+setupSelect('businessCategory','Brand category',allCategories.map(name=>({code:name,name}))))+locationFields;
   }
-  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Add your profile details.'}</p><form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Continue to post':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Add your profile details.'}</p>${!setupStep?`<div class="setup-photo"><button class="profile-photo-button" type="button" aria-label="Change profile photo" onclick="changeProfilePhoto()">${avatarMarkup(setupValues.photoUrl,setupValues.name)}</button><button type="button" class="text-button" onclick="changeProfilePhoto()">Change profile photo</button></div>`:''}<form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Continue to post':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
   if($('#setup-country'))$('#setup-country').onchange=async()=>{
     Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))));setupValues.state='';
     try { await setupScreen(edit);$('#setup-state')?.focus() } catch(error){$('#form-error').textContent=error.message}
@@ -77,6 +78,29 @@ async function setupScreen(edit = false) {
       const hash=creator?'dashboard':'explore';history.replaceState(null,'','/#'+hash);await route();
       if(creator && !edit)openPost();
     }catch(error){$('#form-error').textContent=error.message;button.disabled=false}
+  };
+}
+function avatarMarkup(url,name) {
+  return url?`<img class="profile-photo" src="${esc(url)}" alt="Profile photo">`:`<span class="profile-initial">${esc((name||'?').charAt(0).toUpperCase())}</span>`;
+}
+function changeProfilePhoto() {
+  if(!user)return authScreen();
+  modal('<h2>Profile photo</h2><form id="profile-photo-form"><label for="profile-photo-file">Choose a photo</label><input id="profile-photo-file" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><img id="profile-photo-preview" class="profile-photo-preview" alt="Selected photo preview" hidden><p class="tiny">JPG, PNG or WebP · Up to 3 MB. Your photo will be cropped to a square.</p><p class="error" id="photo-error" role="alert"></p><button type="submit" class="btn">Upload photo</button></form>');
+  $('#profile-photo-file').onchange=event=>{
+    const file=event.target.files[0];if(!file)return;
+    const url=URL.createObjectURL(file);const preview=$('#profile-photo-preview');preview.onload=()=>URL.revokeObjectURL(url);preview.src=url;preview.hidden=false;
+  };
+  $('#profile-photo-form').onsubmit=async event=>{
+    event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
+    try {
+      const file=$('#profile-photo-file').files[0];if(file.size>3*1024*1024)throw Error('Choose a photo up to 3 MB.');
+      const response=await fetch('/api/profile-photo',{method:'POST',body:new FormData(event.target)});const result=await response.json();
+      if(!response.ok)throw Error(result.error||'Photo upload failed. Please try again.');
+      closeModal();
+      if($('#setup-form')) {Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))),{photoUrl:result.photoUrl});await setupScreen(setupEditing)}
+      else await dashboard();
+      toast('Profile photo updated.');
+    }catch(error){if($('#photo-error'))$('#photo-error').textContent=error.message;button.disabled=false}
   };
 }
 function openSettings() {
@@ -99,7 +123,7 @@ dashboard = async function() {
     const details=await api('/onboarding');
     const posts=user.role==='creator'?await api('/posts?creator='+encodeURIComponent(user.id)):[];
     const handle=details.instagramUrl?new URL(details.instagramUrl).pathname.split('/').filter(Boolean)[0]:user.name;
-    $('#app').innerHTML=header()+`<main class="social-feed own-profile"><div class="profile-title"><h1>${esc(handle)}</h1><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><section class="profile-summary"><div class="profile-initial">${esc(user.name.charAt(0).toUpperCase())}</div><div><h2>${esc(user.name)}</h2><p>${user.role==='creator'?'Creator':'Brand'}${details.city?' · '+esc(details.city):''}</p><span>${user.role==='creator'?posts.length+(posts.length===1?' post':' posts'):esc(details.businessCategory||'')}</span></div></section><div class="profile-buttons"><button class="btn secondary" id="profile-edit">Edit profile</button>${user.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':'<a class="btn" href="#explore">Browse creators</a>'}</div><div id="my-posts">${posts.length?posts.map(feedPost).join(''):user.role==='creator'?'<div class="empty"><b>Share your first post.</b>Add a video link to show your work.</div>':'<div class="empty"><b>Find your next creator.</b>Search by name, category or location.</div>'}</div></main>`+footer();
+    $('#app').innerHTML=header()+`<main class="social-feed own-profile"><div class="profile-title"><h1>${esc(handle)}</h1><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><section class="profile-summary"><button class="profile-photo-button" aria-label="Change profile photo" onclick="changeProfilePhoto()">${avatarMarkup(details.photoUrl,user.name)}<span class="photo-badge" aria-hidden="true">＋</span></button><div><h2>${esc(user.name)}</h2><p>${user.role==='creator'?'Creator':'Brand'}${details.city?' · '+esc(details.city):''}</p><span>${user.role==='creator'?posts.length+(posts.length===1?' post':' posts'):esc(details.businessCategory||'')}</span></div></section><div class="profile-buttons"><button class="btn secondary" id="profile-edit">Edit profile</button>${user.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':'<a class="btn" href="#explore">Browse creators</a>'}</div><div id="my-posts">${posts.length?posts.map(feedPost).join(''):user.role==='creator'?'<div class="empty"><b>Share your first post.</b>Add a video link to show your work.</div>':'<div class="empty"><b>Find your next creator.</b>Search by name, category or location.</div>'}</div></main>`+footer();
     $('#profile-edit').onclick=()=>beginSetup(true);
   }catch(error){toast(error.message)}
 };
@@ -117,7 +141,7 @@ card = function(creator) {
 profile = async function(id) {
   try {
     const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(id)),api('/posts?creator='+encodeURIComponent(id))]);
-    modal(`<div class="profile-summary"><div class="profile-initial">${esc(creator.name.charAt(0).toUpperCase())}</div><div><h2>${esc(creator.name)}</h2><p>@${esc(creator.handle)}</p><span>${esc([creator.city,creator.category].filter(Boolean).join(' · '))}</span></div></div><p>${esc(creator.about||'')}</p><button class="btn" onclick="collaborate('${esc(id)}')">Contact</button><h3>Posts</h3>${posts.length?posts.map(feedPost).join(''):'<p>No posts yet.</p>'}`,true);
+    modal(`<div class="profile-summary">${avatarMarkup(creator.image?.startsWith('/api/profile-photo/')?creator.image:null,creator.name)}<div><h2>${esc(creator.name)}</h2><p>@${esc(creator.handle)}</p><span>${esc([creator.city,creator.category].filter(Boolean).join(' · '))}</span></div></div><p>${esc(creator.about||'')}</p><button class="btn" onclick="collaborate('${esc(id)}')">Contact</button><h3>Posts</h3>${posts.length?posts.map(feedPost).join(''):'<p>No posts yet.</p>'}`,true);
   }catch(error){toast(error.message)}
 };
 async function searchScreen() {
@@ -136,6 +160,7 @@ async function searchScreen() {
 }
 
 route = async function() {
+  document.querySelectorAll('video.native-video').forEach(video=>video.pause());
   try {
     if(location.hash.startsWith('#auth-error=')){
       const code=location.hash.slice(12);history.replaceState(null,'','/#dashboard');
