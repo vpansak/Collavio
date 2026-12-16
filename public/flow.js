@@ -112,9 +112,8 @@ function changeProfilePhoto() {
 }
 function openSettings() {
   if(!user)return authScreen();
-  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options">${user.role!=='admin'?'<button class="btn secondary" id="edit-details">Edit profile</button><a class="btn secondary" href="/api/auth/google?role='+user.role+'">Connect Google</a>':'<button class="btn secondary" id="admin-workspace">Manage workspace</button>'}${user.adminEligible?'<a class="btn secondary" href="/#admin">Admin dashboard</a>':''}<button class="btn secondary" id="settings-logout">Log out</button></div>`);
-  if($('#edit-details'))$('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
-  if($('#admin-workspace'))$('#admin-workspace').onclick=()=>{closeModal();marketplaceDashboard()};
+  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button><a class="btn secondary" href="/api/auth/google?role=creator">Connect Google</a><button class="btn secondary" id="settings-logout">Log out</button></div>`);
+  $('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
   $('#settings-logout').onclick=async()=>{try{await api('/logout',{method:'POST'});user=null;saved=[];setupValues={};setupStep=0;authEmail='';closeModal();history.replaceState(null,'','/#dashboard');authScreen()}catch(error){toast(error.message)}};
 }
 
