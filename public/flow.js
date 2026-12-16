@@ -249,9 +249,21 @@ route = async function() {
 };
 window.addEventListener('hashchange',()=>{closeModal();route()});
 
-// Public creator profiles show their published posts without ratings or reviews.
+// Public creator profiles show compact post previews without ratings or reviews.
 profile = function(uid){location.hash='creator/'+encodeURIComponent(uid)};
+let creatorProfilePosts=[];
+function openCreatorPost(index){
+ const post=creatorProfilePosts[index];if(!post)return;
+ modal(`<div class="creator-post-view">${feedPost(post)}</div>`,true);
+}
+function creatorPostTile(post,index){
+ const preview=post.type==='Direct video'?`<video src="${esc(post.embed)}" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>`:`<iframe src="${esc(post.embed)}" title="Post preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ return `<div class="creator-post-tile">${preview}<button type="button" onclick="openCreatorPost(${index})" aria-label="Open post ${index+1} by ${esc(post.name)}"><span aria-hidden="true">▷</span></button></div>`;
+}
 async function creatorPostsPage(uid){
-  const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(uid)),api('/posts?creator='+encodeURIComponent(uid))]);
-  $('#app').innerHTML=header()+`<main class="social-feed creator-posts-page"><div class="profile-summary">${creator.image?`<img class="profile-photo" src="${photo(creator.image,150)}" alt="">`:`<span class="profile-initial" aria-hidden="true">${esc(creator.name.charAt(0))}</span>`}<div><h1>${esc(creator.name)}</h1><p>@${esc(creator.handle)}</p></div></div><h2>Posts</h2><div id="creator-posts">${posts.length?posts.map(feedPost).join(''):'<p class="empty">No posts yet.</p>'}</div></main>`+footer();
+ const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(uid)),api('/posts?creator='+encodeURIComponent(uid))]);
+ creatorProfilePosts=posts;
+ let instagramUrl='';try{const url=new URL(creator.instagramUrl);if(url.protocol==='https:'&&['www.instagram.com','instagram.com'].includes(url.hostname))instagramUrl=url.href}catch{}
+ $('#app').innerHTML=header()+`<main class="social-feed creator-posts-page"><div class="profile-summary">${creator.image?`<img class="profile-photo" src="${photo(creator.image,150)}" alt="">`:`<span class="profile-initial" aria-hidden="true">${esc(creator.name.charAt(0))}</span>`}<div class="creator-public-details"><div class="creator-name-row"><h1>${esc(creator.name)}</h1><button class="btn" id="creator-connect">Connect</button></div><p>@${esc(creator.handle)}</p>${instagramUrl?`<div class="creator-instagram"><a href="${esc(instagramUrl)}" target="_blank" rel="noopener noreferrer">${esc(instagramUrl)}</a><a class="btn secondary" href="${esc(instagramUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a></div>`:''}</div></div><h2>Posts</h2><div id="creator-posts" class="creator-post-grid">${posts.length?posts.map(creatorPostTile).join(''):'<p class="empty">No posts yet.</p>'}</div></main>`+footer();
+ $('#creator-connect').onclick=()=>collaborate(uid);
 }

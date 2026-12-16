@@ -195,8 +195,11 @@ async function createApp() {
       error: 'Creator not found.'
     });
     const {details,...publicProfile}=c;
+    let instagramUrl = '';
+    try { instagramUrl = require('./instagram-profile').instagramProfile(JSON.parse(details || '{}').instagramUrl).instagramUrl; } catch {}
     res.json({
       ...publicProfile,
+      instagramUrl,
       image:require('./profile-photo').photoUrl(c.id,details,c.image),
       portfolio: await q('SELECT * FROM portfolio_items WHERE creator_id=?', c.id),
       reviews: await q('SELECT rating,comment,created FROM reviews WHERE creator_id=?', c.id)
