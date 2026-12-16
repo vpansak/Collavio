@@ -29,7 +29,7 @@ test('Google OAuth enforces browser state, nonce, verified email and safe accoun
     assert.deepEqual(await (await get('/api/auth/providers')).json(),{google:false});
     assert.equal((await get('/api/auth/google?role=creator')).headers.get('location'),'/#auth-error=not-configured');
     process.env.GOOGLE_CLIENT_ID='test-client';process.env.GOOGLE_CLIENT_SECRET='test-secret';process.env.GOOGLE_REDIRECT_URI='http://localhost:3000/api/auth/google/callback';
-    assert.equal((await get('/api/auth/google?role=admin')).status,400);
+    assert.equal((await get('/api/auth/google?role=invalid')).status,400);
     const begin=async(role='creator')=>{const r=await get('/api/auth/google?role='+role);const url=new URL(r.headers.get('location'));assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.ok(url.searchParams.get('code_challenge'));return {state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),cookie:r.headers.get('set-cookie').split(';')[0]}};
     const finish=(s,cookie=s.cookie)=>get('/api/auth/google/callback?code=test&state='+s.state,cookie);
     let s=await begin();assert.equal((await finish(s,'wrong=value')).headers.get('location'),'/#auth-error=invalid-state');assert.equal(verifiedCalls,0);

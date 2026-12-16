@@ -15,7 +15,7 @@ async function createApp() {
     q = async (s, ...p) => await db.prepare(s).all(...p),
     one = async (s, ...p) => await db.prepare(s).get(...p),
     run = async (s, ...p) => await db.prepare(s).run(...p);
-  const demo = process.env.DEMO_MODE !== 'false' && process.env.NODE_ENV !== 'production';
+  const demo = process.env.DEMO_MODE !== 'false' && process.env.NODE_ENV !== 'production' && !process.env.VERCEL;
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD && !(await one("SELECT id FROM users WHERE role='admin'"))) {
     if (process.env.ADMIN_PASSWORD.length < 12) throw Error('ADMIN_PASSWORD needs 12 or more characters');
     await run('INSERT INTO users(id,name,email,password,role,status) VALUES(?,?,?,?,?,?)', id(), 'Studio Admin', process.env.ADMIN_EMAIL.toLowerCase(), bcrypt.hashSync(process.env.ADMIN_PASSWORD, 12), 'admin', 'approved');
@@ -74,7 +74,8 @@ async function createApp() {
         const row = await one('SELECT id,name,email,role,status,details FROM users WHERE id=?', s.user_id);
         if (row) {
           const {details,...safe}=row;
-          req.user = await require('./account-access').approvePendingAccount(db,{...safe,onboardingRequired:!!JSON.parse(details || '{}').onboardingRequired});
+          const active=await require('./account-access').approvePendingAccount(db,{...safe,onboardingRequired:!!JSON.parse(details || '{}').onboardingRequired});
+          req.user=await require('./admin-access').scopedUser(db,active,crypto.createHash('sha256').update(req.cookies.session).digest('hex'),{demo});
         }
       }
     }
@@ -105,14 +106,19 @@ async function createApp() {
     }
     next();
   });
+  app.use('/api/admin',(req,res,next)=>{res.set('Cache-Control','no-store');next()});
+  require('./admin-portal').installAdminPortal(app,db,auth);
   await require('./onboarding').installOnboarding(app, db, auth);
   require('./profile-photo').installProfilePhotos(app, db, auth);
   require('./creator-links').installCreatorLinks(app, db, auth);
-  const createSession = async (req, res, userId) => {
+  const createSession = async (req, res, userId, options={}) => {
     await require('./account-access').approvePendingAccount(db, await one('SELECT id,status FROM users WHERE id=?', userId));
-    if (req.cookies.session) await run('DELETE FROM sessions WHERE token=?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'));
-    const token = crypto.randomBytes(32).toString('hex');
-    await run('INSERT INTO sessions VALUES(?,?,?)', crypto.createHash('sha256').update(token).digest('hex'), userId, Date.now() + 604800000);
+    const token = crypto.randomBytes(32).toString('hex'),hash=crypto.createHash('sha256').update(token).digest('hex'),expires=Date.now()+604800000;
+    await db.transaction(async()=>{
+      if(req.cookies.session){const oldHash=crypto.createHash('sha256').update(req.cookies.session).digest('hex');await run('DELETE FROM sessions WHERE token=?',oldHash);await run('DELETE FROM platform_settings WHERE key=?',require('./admin-access').scopeKey(oldHash));}
+      await run('INSERT INTO sessions VALUES(?,?,?)',hash,userId,expires);
+      if(options.adminIdentity)await require('./admin-access').saveAdminScope(db,hash,userId,options.adminIdentity,expires);
+    });
     res.cookie('session', token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -122,6 +128,10 @@ async function createApp() {
   };
   await require('./google-auth').installGoogleAuth(app, db, {
     createSession
+  });
+  app.post('/api/admin/exit',auth(['admin']),async(req,res)=>{
+    const hash=crypto.createHash('sha256').update(req.cookies.session).digest('hex');
+    await run('DELETE FROM platform_settings WHERE key=?',require('./admin-access').scopeKey(hash));res.json({ok:true});
   });
   app.get('/api/session', (req, res) => res.json({
     user: req.user || null,
@@ -144,7 +154,7 @@ async function createApp() {
     });
   });
   app.post('/api/logout', async (req, res) => {
-    if (req.cookies.session) await run('DELETE FROM sessions WHERE token=?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'));
+    if(req.cookies.session){const hash=crypto.createHash('sha256').update(req.cookies.session).digest('hex');await run('DELETE FROM sessions WHERE token=?',hash);await run('DELETE FROM platform_settings WHERE key=?',require('./admin-access').scopeKey(hash));}
     res.clearCookie('session').json({
       ok: true
     });

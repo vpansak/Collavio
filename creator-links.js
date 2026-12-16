@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const {rateLimit}=require('express-rate-limit');
-const reserved=new Set(['api','media','images','index.html','app.js','social.js','flow.js','style.css','social.css','flow.css','crew-theme.css','favicon.ico','robots.txt']);
+const reserved=new Set(['admin','api','media','images','index.html','admin.js','admin.css','app.js','social.js','flow.js','style.css','social.css','flow.css','crew-theme.css','favicon.ico','robots.txt']);
 function publicHandle(handle) {
   return typeof handle==='string' && /^[a-z0-9._]{1,30}$/i.test(handle) && !['.','..'].includes(handle) && !reserved.has(handle.toLowerCase());
 }
@@ -34,6 +34,7 @@ function installCreatorLinks(app,db,auth) {
     if(details.onboardingRequired)return null;
     return {id:row.id,name:row.name,handle:row.handle,city:row.city,category:row.category,photoUrl:require('./profile-photo').photoUrl(row.id,details,row.image)};
   };
+  require('./lead-tracking').installLeadTracking(app,db,creator,rateLimit);
   app.get('/api/creator-link',auth(['creator']),async(req,res)=>{
     const row=await db.prepare('SELECT handle FROM creator_profiles WHERE id=?').get(req.user.id);
     const profile=await creator(row?.handle);
@@ -52,13 +53,15 @@ function installCreatorLinks(app,db,auth) {
     let details;
     try{details=validateInquiry(req.body)}catch(error){return res.status(400).json({error:error.message})}
     const reference='INQ-'+crypto.randomBytes(8).toString('hex').toUpperCase();
-    const saved={...details,source:'creator-bio-link',creatorId:profile.id,creatorHandle:profile.handle,creatorName:profile.name};
+    const saved={...details,source:'creator-bio-link',entrySource:await require('./lead-tracking').visitSource(db,req.body.visitToken,profile.id)||require('./lead-tracking').sourceOf(req.body.source),creatorId:profile.id,creatorHandle:profile.handle,creatorName:profile.name};
     await db.transaction(async()=>{
       await db.prepare("INSERT INTO collaboration_requests(id,brand_id,creator_id,title,details,budget,date) VALUES(?,NULL,?,?,?,?,?)").run(reference,profile.id,details.companyName?`${details.companyName} · Video requirement`:'Video requirement',JSON.stringify(saved),details.budget,'');
       for(const admin of await db.prepare("SELECT id FROM users WHERE role='admin'").all())await db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run(crypto.randomUUID(),admin.id,`New creator-link inquiry ${reference} for ${profile.name} (@${profile.handle}).`);
     });
+    await require('./lead-tracking').mutateVisit(db,req.body.visitToken,profile.id,data=>{data.submittedReference=reference}).catch(()=>{});
     const message=['CreoMela collaboration request',`Reference: ${reference}`,`Creator: ${profile.name} (@${profile.handle})`,`Company / name: ${details.companyName || 'Not provided'}`,`Requirement: ${details.requirements}`,`Calling number: ${details.phone}`,`WhatsApp number: ${details.whatsapp}`,`Email: ${details.email}`,`Budget: INR ${details.budget}`,`Website: ${details.website || 'Not provided'}`,`More details: ${details.additionalDetails || 'Not provided'}`].join('\n');
-    res.status(201).json({ok:true,reference,whatsappUrl:'https://wa.me/66942033973?text='+encodeURIComponent(message)});
+    const number=await require('./admin-access').inquiryNumber(db);
+    res.status(201).json({ok:true,reference,whatsappUrl:'https://wa.me/'+number+'?text='+encodeURIComponent(message)});
   });
   // Intake is ready for the future admin portal; no new admin UI is added here.
   app.get('/api/admin/inquiries',auth(['admin']),async(req,res)=>{

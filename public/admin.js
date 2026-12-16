@@ -1,0 +1,114 @@
+// Google-only administrative workspace. All data endpoints enforce admin scope server-side.
+const customerRoute=route,customerDashboard=dashboard;
+let adminData=null,adminTimer=null,adminLastTab='',adminFilters={query:'',status:'',role:'',from:'',to:''};
+const adminLabels={'NEW REQUEST':'New','BRAND CONTACTED':'Contacted','IN PROGRESS':'In progress','COMPLETED':'Completed','CANCELLED':'Cancelled'};
+const adminDate=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
+const adminDay=value=>{if(!value)return '';const d=new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const adminTab=()=>location.hash.split('/')[1]||'overview';
+function adminLogin(error=''){
+ document.body.classList.remove('public-creator-view');document.body.classList.add('admin-view');
+ $('#app').innerHTML=`<main class="admin-login"><a class="logo" href="/"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><section class="account-card"><div class="eyebrow">ADMIN ACCESS</div><h1>Admin login</h1><p>Sign in with a registered Google account.</p><button class="btn google-button" id="admin-google">Continue with Google</button><p id="admin-error" class="error" role="alert">${esc(error)}</p><a class="text-button" href="/">Back to website</a></section></main>`;
+ $('#admin-google').onclick=()=>location.assign('/api/auth/google?role=admin');
+}
+function filteredInquiries(){return adminData.inquiries.filter(i=>{
+ const day=adminDay(i.createdAt),q=adminFilters.query.toLowerCase();
+ return (!adminFilters.status||i.status===adminFilters.status)&&(!adminFilters.from||day>=adminFilters.from)&&(!adminFilters.to||day<=adminFilters.to)&&(!q||[i.id,i.creatorName,i.creatorHandle,i.companyName,i.email,i.phone,i.whatsapp,i.requirements].join(' ').toLowerCase().includes(q));
+})}
+function inquiryTable(rows){return rows.length?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>Inquiry / received</th><th>Creator</th><th>Brand / contact</th><th>Requirement</th><th>Budget</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(i=>`<tr><td><b>${esc(i.id)}</b><small>${esc(adminDate(i.createdAt))}</small></td><td>${esc(i.creatorName)}<small>@${esc(i.creatorHandle)}</small></td><td>${esc(i.companyName)}<small>${esc(i.email)}</small></td><td><span class="admin-brief">${esc(i.requirements)}</span><small>${esc(i.source)}</small></td><td>${money(i.budget)}</td><td><span class="admin-status ${i.status==='NEW REQUEST'?'is-new':''}">${esc(adminLabels[i.status]||i.status)}</span></td><td><button class="text-button" data-inquiry="${esc(i.id)}">View →</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No inquiries found</b>New requirements will appear here.</div>'}
+function usersTable(rows){return rows.length?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>User</th><th>Role</th><th>Contact</th><th>Inquiries</th><th>Last inquiry</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</td><td>${esc(u.role)}</td><td>${esc(u.email)}<small>${esc(u.profile.phone||'')}</small></td><td><span class="admin-count">${u.totalInquiries}</span><small>${u.role==='creator'?'Received':'Sent from account'}</small></td><td>${esc(adminDate(u.lastInquiry))}</td><td>${esc(u.status)}${u.activeSession?'<small>Active session</small>':''}</td><td><button class="text-button" data-user="${esc(u.id)}">View details</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No users found</b>Try another search.</div>'}
+function wireAdminTables(){document.querySelectorAll('[data-inquiry]').forEach(b=>b.onclick=()=>adminInquiryDetail(b.dataset.inquiry));document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>adminUserDetail(b.dataset.user))}
+function adminInquiryDetail(id){
+ const i=adminData.inquiries.find(i=>i.id===id);if(!i)return;
+ modal(`<div class="eyebrow">INQUIRY DETAILS</div><h2>${esc(i.id)}</h2><dl class="admin-details">${[['Creator',i.creatorName+' (@'+i.creatorHandle+')'],['Company / name',i.companyName],['Calling number',i.phone],['WhatsApp number',i.whatsapp],['Email',i.email],['Website',i.website],['Budget',money(i.budget)],['Received',adminDate(i.createdAt)],['Source',i.source]].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl><h3>Requirement</h3><p class="admin-long-text">${esc(i.requirements)}</p><h3>More details</h3><p class="admin-long-text">${esc(i.additionalDetails||'Not provided')}</p><form id="admin-status-form"><label for="admin-inquiry-status">Status</label><select id="admin-inquiry-status">${[...(!adminData.statuses.includes(i.status)?[i.status]:[]),...adminData.statuses].map(s=>`<option value="${esc(s)}" ${i.status===s?'selected':''}>${esc(adminLabels[s]||s)}</option>`).join('')}</select><p class="error" id="admin-detail-error"></p><button class="btn" type="submit">Save status</button></form>`,true);
+ $('#admin-status-form').onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector('button');b.disabled=true;try{await api('/admin/inquiries/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({status:$('#admin-inquiry-status').value})});closeModal();await loadAdminData();toast('Inquiry updated.')}catch(error){$('#admin-detail-error').textContent=error.message;b.disabled=false}};
+}
+function adminUserDetail(id){
+ const u=adminData.users.find(u=>u.id===id);if(!u)return;
+ const labels={phone:'Calling number',whatsapp:'WhatsApp number',countryName:'Country',stateName:'State',city:'City',age:'Age',dob:'Date of birth',instagramUrl:'Instagram',instagramFollowers:'Instagram followers',youtubeUrl:'YouTube',youtubeSubscribers:'Subscribers',facebookUrl:'Facebook',facebookFollowers:'Facebook followers',website:'Website',businessCategory:'Brand category',about:'About'};
+ const inquiries=adminData.inquiries.filter(i=>u.role==='creator'?i.creatorId===u.id:i.brandId===u.id);
+ modal(`<div class="eyebrow">USER DETAILS</div><h2>${esc(u.name)}</h2><dl class="admin-details">${[['Email',u.email],['Role',u.role],['Status',u.status],['Username',u.handle],['Received inquiries',u.receivedInquiries],['Sent from account',u.submittedInquiries],...Object.entries(u.profile).map(([k,v])=>[labels[k]||k,v])].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v??'—')}</dd>`).join('')}</dl><h3>All inquiries (${inquiries.length})</h3>${inquiryTable(inquiries)}`,true);wireAdminTables();
+}
+function csvCell(value){let s=String(value??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+function downloadAdminCsv(rows,name){const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportInquiries(){const rows=filteredInquiries();downloadAdminCsv([['Reference','Creator','Username','Company','Calling number','WhatsApp number','Email','Website','Requirement','More details','Budget INR','Status','Received'],...rows.map(i=>[i.id,i.creatorName,i.creatorHandle,i.companyName,i.phone,i.whatsapp,i.email,i.website,i.requirements,i.additionalDetails,i.budget,i.status,i.createdAt])],'creomela-inquiries.csv')}
+function adminFilterBar(status=true){return `<div class="admin-filter-bar"><input id="admin-search" type="search" aria-label="Search" placeholder="Search ${status?'inquiries':'users'}…" value="${esc(adminFilters.query)}">${status?`<select id="admin-status" aria-label="Status"><option value="">All status</option>${adminData.statuses.map(s=>`<option value="${s}" ${adminFilters.status===s?'selected':''}>${esc(adminLabels[s]||s)}</option>`).join('')}</select><label>From<input id="admin-from" type="date" value="${esc(adminFilters.from)}"></label><label>To<input id="admin-to" type="date" value="${esc(adminFilters.to)}"></label><button class="btn" id="admin-export">Export CSV</button>`:`<select id="admin-user-role" aria-label="User role"><option value="">All users</option>${['creator','brand','admin'].map(r=>`<option ${adminFilters.role===r?'selected':''}>${r}</option>`).join('')}</select>`}</div>`}
+function drawAdminRows(){
+ const tab=adminTab();
+ if(tab==='inquiries')$('#admin-rows').innerHTML=inquiryTable(filteredInquiries());
+ if(tab==='users'){const q=adminFilters.query.toLowerCase();$('#admin-rows').innerHTML=usersTable(adminData.users.filter(u=>(!adminFilters.role||u.role===adminFilters.role)&&[u.name,u.email,u.handle,u.profile.phone,u.profile.whatsapp].join(' ').toLowerCase().includes(q)))}
+ wireAdminTables();
+}
+async function adminSettings(){
+ const settings=await api('/admin/settings');
+ $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Admin account</h2><p>${esc(settings.email)}</p><p class="tiny">Google sign-in · ${settings.approvedAccountCount} registered accounts</p><a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" class="text-button">Manage Google account security ↗</a><form id="admin-settings-form"><label for="admin-whatsapp">Inquiry WhatsApp number</label><input id="admin-whatsapp" type="tel" value="${esc(settings.whatsappNumber)}" required><p class="tiny">Include the country calling code. Saved inquiries open a WhatsApp draft to this number.</p><p class="error" id="admin-settings-error"></p><button class="btn" type="submit">Save number</button></form><button class="btn secondary" id="admin-logout">Log out</button></section>`;
+ $('#admin-settings-form').onsubmit=async event=>{event.preventDefault();try{await api('/admin/settings',{method:'PATCH',body:JSON.stringify({whatsappNumber:$('#admin-whatsapp').value})});toast('WhatsApp number updated.')}catch(error){$('#admin-settings-error').textContent=error.message}};
+ $('#admin-logout').onclick=async()=>{await api('/logout',{method:'POST'});user=null;clearInterval(adminTimer);adminLogin()};
+}
+async function renderAdminContent(){
+ const tab=adminTab();const content=$('#admin-content');if(!content||!adminData)return;
+ if(tab==='settings')return adminSettings();
+ if(tab==='leads')return renderAdminLeads();
+ if(tab==='overview'){
+  const today=adminData.inquiries.filter(i=>adminDay(i.createdAt)===adminDay(new Date())).length;
+  content.innerHTML=`<div class="admin-stats">${[['Total inquiries',adminData.stats.totalInquiries,today+' today'],['New inquiries',adminData.stats.newInquiries,'Awaiting contact'],['Total users',adminData.stats.totalUsers,'Creators and brands'],['Active creators',adminData.stats.activeCreators,'Profiles ready']].map(([label,value,sub])=>`<section><span>${label}</span><strong>${value}</strong><small>${sub}</small></section>`).join('')}</div><section class="admin-panel"><div class="admin-panel-title"><h2>Recent inquiries</h2><a href="#admin/inquiries" class="text-button">View all →</a></div>${inquiryTable(adminData.inquiries.slice(0,6))}</section><section class="admin-panel"><div class="admin-panel-title"><h2>Users</h2><a href="#admin/users" class="text-button">View all →</a></div>${usersTable(adminData.users.slice(0,6))}</section>`;wireAdminTables();return;
+ }
+ if(tab==='inquiries'||tab==='users'){
+  content.innerHTML=`<section class="admin-panel">${adminFilterBar(tab==='inquiries')}<div id="admin-rows"></div></section>`;
+  $('#admin-search').oninput=event=>{adminFilters.query=event.target.value;drawAdminRows()};
+  if(tab==='inquiries'){for(const [id,key] of [['admin-status','status'],['admin-from','from'],['admin-to','to']])$('#'+id).onchange=event=>{adminFilters[key]=event.target.value;drawAdminRows()};$('#admin-export').onclick=exportInquiries}
+  else $('#admin-user-role').onchange=event=>{adminFilters.role=event.target.value;drawAdminRows()};
+  drawAdminRows();return;
+ }
+ if(tab==='reports'){
+  const rows=adminData.users.filter(u=>u.role==='creator').map(u=>{const items=filteredInquiries().filter(i=>i.creatorId===u.id);return {...u,count:items.length,totalBudget:items.reduce((sum,i)=>sum+Number(i.budget||0),0)}}).sort((a,b)=>b.count-a.count);
+  content.innerHTML=`<section class="admin-panel"><h2>Creator inquiry report</h2><div class="admin-filter-bar"><label>From<input id="report-from" type="date" value="${esc(adminFilters.from)}"></label><label>To<input id="report-to" type="date" value="${esc(adminFilters.to)}"></label><button class="btn" id="report-export">Export report</button></div><div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>Creator</th><th>Username</th><th>Total inquiries</th><th>Requested budget</th></tr></thead><tbody>${rows.map(u=>`<tr><td>${esc(u.name)}</td><td>@${esc(u.handle)}</td><td><span class="admin-count">${u.count}</span></td><td>${money(u.totalBudget)}</td></tr>`).join('')||'<tr><td colspan="4">No creators yet.</td></tr>'}</tbody></table></div><p class="tiny">Requested budgets are estimates, not payments received.</p></section>`;
+  for(const [id,key] of [['report-from','from'],['report-to','to']])$('#'+id).onchange=event=>{adminFilters[key]=event.target.value;renderAdminContent()};
+  $('#report-export').onclick=()=>downloadAdminCsv([['Creator','Username','Total inquiries','Requested budget INR'],...rows.map(u=>[u.name,u.handle,u.count,u.totalBudget])],'creomela-creator-report.csv');
+ }
+}
+async function adminFailure(error){
+ try{await refreshSession()}catch{}
+ if(!user?.adminAccess || ['blocked','rejected'].includes(user.status)){clearInterval(adminTimer);return adminLogin(user?.status==='blocked'||user?.status==='rejected'?'This admin account is not active.':'Admin not registered')}
+ if($('#admin-page-error'))$('#admin-page-error').textContent=error.message;
+}
+async function loadAdminData(){adminData=await api('/admin/data');await renderAdminContent()}
+async function adminWorkspace(){
+ clearInterval(adminTimer);document.body.classList.remove('public-creator-view');document.body.classList.add('admin-view');
+ const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',settings:'Settings'};
+ $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
+ $('#admin-refresh').onclick=()=>loadAdminData().catch(adminFailure);
+ $('#admin-back-site').onclick=async()=>{await api('/admin/exit',{method:'POST'});await refreshSession();clearInterval(adminTimer);document.body.classList.remove('admin-view');history.replaceState(null,'','/#');customerRoute()};
+ try{await loadAdminData()}catch(error){await adminFailure(error);return}
+ adminTimer=setInterval(async()=>{if(document.hidden||!location.hash.startsWith('#admin')||$('#modal').textContent.trim()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;try{await loadAdminData()}catch(error){await adminFailure(error)}},30000);
+}
+async function adminRoute(){
+ clearInterval(adminTimer);closeModal();
+ const code=location.hash.startsWith('#admin-error=')?location.hash.split('=')[1]:'';
+ if(code){const messages={'not-registered':'Admin not registered','inactive-account':'This admin account is not active.','not-configured':'Google sign-in is temporarily unavailable.','cancelled':'Google sign-in was cancelled.'};history.replaceState(null,'','/#admin');return adminLogin(messages[code]||'Google sign-in could not be completed. Please try again.')}
+ try{await refreshSession()}catch{}
+ if(!user?.adminAccess)return adminLogin(user?(user.adminEligible?'Continue with Google to verify admin access.':'Admin not registered'):'');
+ if(!location.hash.startsWith('#admin'))history.replaceState(null,'','/#admin');
+ await adminWorkspace();
+}
+route=async function(){
+ if(location.pathname==='/admin'||location.hash.startsWith('#admin'))return adminRoute();
+ clearInterval(adminTimer);document.body.classList.remove('admin-view');return customerRoute();
+};
+dashboard=async function(){if(user?.role==='admin'||user?.accountRole==='admin'){history.replaceState(null,'','/#admin');return adminRoute()}return customerDashboard()};
+(async()=>{let error;try{await refreshSession()}catch(e){error=e.message}await route();if(error)toast(error)})();
+
+function renderAdminLeads(){
+ const all=adminData.leads||[],open=all.filter(l=>!l.submittedReference);
+ const sourceLabels={bio:'Bio',feed:'Feed',category:'Category',search:'Search'};
+ const cards=[['Creator opens',all.reduce((n,l)=>n+(l.events.page_open||0)+(l.events.profile_open||0),0)],['Unsubmitted visits',open.length],['Saved drafts',open.filter(l=>l.consent&&l.draft).length],['Submitted',all.filter(l=>l.submittedReference).length]];
+ $('#admin-content').innerHTML=`<div class="admin-stats">${cards.map(([k,v])=>`<section><span>${esc(k)}</span><strong>${v}</strong></section>`).join('')}</div><section class="admin-panel"><div class="admin-panel-title"><h2>Leads · not submitted</h2><a href="#admin/inquiries">Submitted inquiries →</a></div><div class="admin-filter-bar"><input id="lead-search" type="search" placeholder="Search creator or saved contact" aria-label="Search leads"><select id="lead-source" aria-label="Lead source"><option value="">All sources</option>${Object.entries(sourceLabels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div><div id="lead-rows"></div><p class="tiny">Bio includes direct visits to a shared creator link. Feed, Search and Category record the website entry point. Opens are visits, not a count of unique people. Draft details appear only when the visitor chooses to save them.</p></section><section class="admin-panel"><h2>Creator and source analysis</h2><div id="lead-analysis"></div></section>`;
+ const draw=()=>{
+  const q=$('#lead-search').value.toLowerCase(),source=$('#lead-source').value;
+  const rows=open.filter(l=>(!source||l.source===source)&&[l.creatorName,l.creatorHandle,...Object.values(l.draft||{})].join(' ').toLowerCase().includes(q));
+  $('#lead-rows').innerHTML=rows.length?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>Creator</th><th>From</th><th>Stage</th><th>Saved contact</th><th>Last activity</th><th></th></tr></thead><tbody>${rows.map(l=>`<tr><td><b>${esc(l.creatorName)}</b><small>@${esc(l.creatorHandle)}</small></td><td>From ${esc(sourceLabels[l.source]||'Bio')}</td><td>${esc(l.stage)}</td><td>${esc(l.draft?.email||'Anonymous visit')}<small>${esc(l.draft?.phone||'')}</small></td><td>${esc(adminDate(l.lastSeen))}</td><td><button class="text-button" data-lead="${esc(l.id)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No unsubmitted leads</b>Creator visits and consented drafts will appear here.</div>';
+  document.querySelectorAll('[data-lead]').forEach(b=>b.onclick=()=>{const l=open.find(l=>l.id===b.dataset.lead);modal(`<div class="eyebrow">LEAD · NOT SUBMITTED</div><h2>${esc(l.creatorName)}</h2><p>@${esc(l.creatorHandle)} · From ${esc(sourceLabels[l.source])}</p><h3>${esc(l.stage)}</h3><dl class="admin-details">${Object.entries(l.draft||{}).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl>${!l.draft?'<p>No personal draft details saved.</p>':''}<h3>Activity</h3>${Object.entries(l.events).map(([k,v])=>`<p>${esc(k.replaceAll('_',' '))}: ${v}</p>`).join('')}<p class="tiny">First opened ${esc(adminDate(l.firstSeen))}</p>`,true)});
+ };
+ $('#lead-search').oninput=draw;$('#lead-source').onchange=draw;draw();
+ const groups=new Map();for(const l of all){const key=l.creatorId+':'+l.source;const g=groups.get(key)||{name:l.creatorName,handle:l.creatorHandle,source:l.source,visits:0,submitted:0};g.visits++;if(l.submittedReference)g.submitted++;groups.set(key,g)}
+ $('#lead-analysis').innerHTML=groups.size?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>Creator</th><th>From</th><th>Visits</th><th>Submitted visits</th></tr></thead><tbody>${[...groups.values()].map(g=>`<tr><td>${esc(g.name)}<small>@${esc(g.handle)}</small></td><td>${esc(sourceLabels[g.source])}</td><td>${g.visits}</td><td>${g.submitted}</td></tr>`).join('')}</tbody></table></div>`:'<p>No visit activity yet.</p>';
+}
