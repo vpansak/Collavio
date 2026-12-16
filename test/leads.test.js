@@ -11,7 +11,7 @@ test('creator activity records source, consented drafts and submitted conversion
  let row=await lead();assert.equal(row.source,'search');assert.equal(row.draft,null);assert.equal(row.visitToken,undefined);assert.equal(row.creatorName,'Lead Test Creator');
  assert.equal((await call(path,{event:'form_start',visitToken})).status,200);
  await call(path,{event:'draft',visitToken,consent:false,draft:{email:'not-consented@example.com'}});row=await lead();assert.equal(row.draft,null);assert.equal(row.stage,'Form started');
- await call(path,{event:'draft',visitToken,consent:true,draft:{email:'draft@example.com',phone:'9876543210',requirements:'Partial brief',password:'never-store'}});row=await lead();assert.equal(row.draft.email,'draft@example.com');assert.equal(row.draft.password,undefined);assert.equal(row.stage,'Draft saved');
+ await call(path,{event:'draft',visitToken,consent:true,draft:{email:'draft@example.com',phone:'9876543210',requirements:'Partial brief',password:'never-store'}});row=await lead();assert.equal(row.draft.email,'draft@example.com');assert.equal(row.draft.password,undefined);assert.equal(row.stage,'Not submitted');
  assert.equal((await call('/admin/data',undefined,account.cookie)).status,403);
  assert.equal((await call(path,{event:'form_start',visitToken:'bad'})).status,400);
  await call(path,{event:'draft',visitToken,consent:false});assert.equal((await lead()).draft,null);
