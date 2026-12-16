@@ -305,7 +305,9 @@ async function createApp() {
       if (req.query.creator && item.creator_id !== req.query.creator) continue;
       const {details,...publicPost}=item;
       if(JSON.parse(details || '{}').onboardingRequired)continue;
-      try { posts.push({...publicPost,image:require('./profile-photo').photoUrl(item.creator_id,details,item.image),embed:require('./post-links').videoEmbed(item.type,item.url)}); } catch {}
+      let instagramUrl = '';
+      try { instagramUrl = require('./instagram-profile').instagramProfile(JSON.parse(details || '{}').instagramUrl).instagramUrl; } catch {}
+      try { posts.push({...publicPost,instagramUrl,image:require('./profile-photo').photoUrl(item.creator_id,details,item.image),embed:require('./post-links').videoEmbed(item.type,item.url)}); } catch {}
     }
     res.json(req.query.creator ? posts : posts.slice(0,100));
   });
