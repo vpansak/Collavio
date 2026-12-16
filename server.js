@@ -153,7 +153,7 @@ async function createApp() {
       error: 'An account already exists with that email.'
     });
     if (b.role === 'creator' && (await one('SELECT id FROM creator_profiles WHERE lower(handle)=lower(?)', b.handle || ''))) return res.status(409).json({
-      error: 'That Instagram username is already registered.'
+      error: 'That username is already registered. Choose another username.'
     });
     const uid = id();
     await run("INSERT INTO users(id,name,email,password,role,status,details) VALUES(?,?,?,?,?,'approved',?)", uid, b.name, b.email.toLowerCase(), await bcrypt.hash(b.password, 12), b.role, JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k]) => !['password', 'confirmPassword', 'terms', 'profilePhoto', 'photoUrl'].includes(k)))));

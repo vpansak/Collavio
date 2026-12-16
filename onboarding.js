@@ -22,6 +22,7 @@ function validateOnboarding(body, role, email) {
   };
   if (role === 'creator') {
     Object.assign(result,require('./instagram-profile').instagramProfile(text('instagramUrl',1000)));
+    Object.assign(result,require('./instagram-profile').profileUsername(body.username,result.handle));
     result.age = Number(body.age);
     if (!Number.isInteger(result.age) || result.age < 1 || result.age > 120) throw Error('Enter a valid age.');
     result.youtubeUrl = link('youtubeUrl', ['youtube.com','m.youtube.com','youtu.be']);
@@ -43,7 +44,7 @@ async function installOnboarding(app, db, auth) {
   app.get('/api/onboarding', auth(), async (req,res) => {
     const row = await db.prepare('SELECT name,email,role,details FROM users WHERE id=?').get(req.user.id);
     const details = JSON.parse(row.details || '{}');
-    const allowed = ['instagramUrl','whatsapp','phone','country','state','city','age','instagramFollowers','youtubeSubscribers','youtubeUrl','facebookFollowers','facebookUrl','website','businessCategory','onboardingRequired'];
+    const allowed = ['username','instagramUrl','whatsapp','phone','country','state','city','age','instagramFollowers','youtubeSubscribers','youtubeUrl','facebookFollowers','facebookUrl','website','businessCategory','onboardingRequired'];
     res.json({...Object.fromEntries(allowed.filter(k=>details[k] !== undefined).map(k=>[k,details[k]])),name:row.name,email:details.contactEmail||details.email||row.email,role:row.role,photoUrl:require('./profile-photo').photoUrl(req.user.id,details)});
   });
   app.post('/api/onboarding', auth(), async (req,res) => {
@@ -53,7 +54,7 @@ async function installOnboarding(app, db, auth) {
     let details;
     try { details = validateOnboarding(req.body,req.user.role,req.user.email); }
     catch(error) { return res.status(400).json({error:error.message}); }
-    if (req.user.role === 'creator' && await db.prepare('SELECT id FROM creator_profiles WHERE lower(handle)=lower(?) AND id<>?').get(details.handle,req.user.id)) return res.status(409).json({error:'That Instagram username is already in use.'});
+    if (req.user.role === 'creator' && await db.prepare('SELECT id FROM creator_profiles WHERE lower(handle)=lower(?) AND id<>?').get(details.handle,req.user.id)) return res.status(409).json({error:'That username is already in use. Choose another username.'});
     await db.transaction(async()=>{
       const row = await db.prepare('SELECT details FROM users WHERE id=?').get(req.user.id);
       const saved = {...JSON.parse(row.details || '{}'),...details,onboardingRequired:false,onboardingCompleted:true};
