@@ -2,3 +2,7 @@ node_modules/
 data/
 .env
 *.png
+.env.*
+!.env.example
+.vercel/
+.neon

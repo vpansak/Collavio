@@ -1,6 +1,6 @@
 # Collavio
 
-A working creator marketplace with Express, vanilla JavaScript, and a persistent SQLite relational database (Node 24). Start with `npm install && npm start`; listens on `0.0.0.0:3000`.
+A working creator marketplace with Express, vanilla JavaScript, and Neon-compatible PostgreSQL persistence (Node 24). SQLite remains available for local development. Start with `npm install && npm start`; listens on `0.0.0.0:3000`.
 
 ## Implemented
 - Password hashing, opaque server-side sessions, HttpOnly cookies, role authorization, origin checks, rate limits and parameterized queries.
@@ -22,7 +22,7 @@ Demo mode defaults on in development. Data lives in `data/marketplace.db`; origi
 
 ## Deployment work still required
 This is a functional development foundation, not a completed production deployment of every feature in the brief.
-- PostgreSQL/Supabase migration and database/storage policies. Current persistence is SQLite, with authorization in Express.
+- Provision the Neon project and run the checked-in PostgreSQL migration. Server-side authorization remains in Express. Persistent object storage for uploaded media still needs provisioning.
 - Email and SMS OTP providers, verified-contact enforcement, outbound notifications, password recovery and WhatsApp integration.
 - Razorpay checkout, reconciliation, refunds and real payouts. A signed webhook receiver is implemented at `/api/webhooks/razorpay`; configure `RAZORPAY_WEBHOOK_SECRET` and pass the internal invoice ID as `notes.invoice_id`. It checks the signature, amount, currency and captured state before confirming the invoice. Live provider testing is still required. There is deliberately no endpoint to simulate successful payment.
 - Full pricing/commission configuration, creator statistics event tracking, reports, review subcategory scoring, moderation and richer portfolio editing.
@@ -35,6 +35,16 @@ To disable demo seeding, set `DEMO_MODE=false`. In production, demo seeding is d
 `npm test` runs API privacy and authorization checks against a running local server. `node test/browser.cjs` exercises brand login, campaign submission, and the mobile layout using installed Chromium and Playwright. Browser checks create a demo campaign.
 
 Photos are illustrative Unsplash images stored locally; remote Instagram video is never downloaded or re-uploaded. Replace sample identities and photos with authorized creator materials before launch.
+
+## Neon and Vercel deployment
+
+The app selects PostgreSQL when `DATABASE_URL` is set. Use Neon’s pooled URL for the app and its direct URL as `DATABASE_URL_UNPOOLED`. Credentials must stay in server environment variables. Production and Vercel fail startup if no database URL is supplied, instead of silently creating an ephemeral SQLite database.
+
+Run `npm run migrate` explicitly against an empty development branch first; migrations are versioned under `migrations/` and tracked in `schema_migrations`. The migration command uses a direct connection, advisory lock, and transaction. It creates schema only and does not copy existing SQLite data. Preserve the local database until any separate data transfer has been reviewed.
+
+Vercel configuration is in `vercel.json`. Configure `DATABASE_URL`, `NODE_ENV=production`, `DEMO_MODE=false`, and the first administrator credentials as documented above before deploying. Google credentials remain optional until configured. Local uploads are disabled on Vercel until persistent media storage is configured; external portfolio links continue to work. This avoids returning success for uploads that would disappear.
+
+PostgreSQL application queries are asynchronous, parameterized, and pooled. OAuth account creation uses a pinned connection and transaction. Schema compatibility is checked against PostgreSQL via PGlite; live Neon validation and deployment are still required.
 
 ## Google login
 

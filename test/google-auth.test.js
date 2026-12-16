@@ -20,7 +20,7 @@ test('Google OAuth enforces browser state, nonce, verified email and safe accoun
   }
   const app=express(); app.use(cookies());
   app.use((req,res,next)=>{if(signedIn)req.user=db.prepare('SELECT * FROM users WHERE id=?').get(signedIn);next()});
-  installGoogleAuth(app,db,{createSession:(req,res,uid)=>res.cookie('session',uid),OAuthClient:FakeGoogle});
+  await installGoogleAuth(app,{exec:sql=>db.exec(sql),prepare:sql=>db.prepare(sql),transaction:async fn=>{db.exec('BEGIN');try{const r=await fn();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}},{createSession:(req,res,uid)=>res.cookie('session',uid),OAuthClient:FakeGoogle});
   const server=app.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));
   const base='http://127.0.0.1:'+server.address().port;
   const get=(path,cookie)=>fetch(base+path,{redirect:'manual',headers:cookie?{cookie}:{}});
