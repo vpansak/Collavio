@@ -35,3 +35,14 @@ To disable demo seeding, set `DEMO_MODE=false`. In production, demo seeding is d
 `npm test` runs API privacy and authorization checks against a running local server. `node test/browser.cjs` exercises brand login, campaign submission, and the mobile layout using installed Chromium and Playwright. Browser checks create a demo campaign.
 
 Photos are illustrative Unsplash images stored locally; remote Instagram video is never downloaded or re-uploaded. Replace sample identities and photos with authorized creator materials before launch.
+
+## Google login
+
+Google sign-in uses authorization code flow with PKCE, one-time browser-bound state, nonce validation, and Google-signed ID-token verification. Access/refresh tokens are not stored. New users choose Creator or Brand and enter pending approval. Existing password accounts must sign in first and use **My Profile → Connect Google** with the same verified Google email; matching emails are never silently linked. Existing Google users retain their role and approval status.
+
+1. In Google Cloud Console, configure the OAuth consent screen and create an OAuth client with application type **Web application**. While in testing mode, add your intended test users.
+2. Add the exact authorized redirect URI: `https://YOUR-DOMAIN/api/auth/google/callback` (local development: `http://localhost:3000/api/auth/google/callback`).
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` as server environment variables, then restart the server. `.env.example` is documentation; `.env` is not automatically loaded. Node 24 can load one using `node --env-file=.env server.js`.
+4. Use **Log in → Continue with Google**. Google login displays a setup message until all three values are configured. Never put the client secret in frontend code or commit it.
+
+Real Google end-to-end login needs your OAuth credentials and an authorized callback domain; it cannot be validated using the demo credentials. Google verifies email ownership; it does not replace mobile verification or profile approval.
