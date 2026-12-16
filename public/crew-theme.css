@@ -1,0 +1,35 @@
+/* Gorakhpur-inspired warmth: saffron, ivory and navy. */
+:root{--orange:#b74b16;--accent:#b74b16;--bg:#fffaf4;--paper:#fff;--ink:#192948;--muted:#6f6b71;--line:#eedfd1;--green:#344e7c}
+body{background:#fffaf4;color:#192948}
+header{background:#fffdf9;border-bottom:1px solid #eedfd1;position:relative}
+header:before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#e47b2c,#f8c482 42%,#fff8ed 65%,#273b66)}
+.brandmark{background:#b74b16;color:#fff;border-radius:11px;box-shadow:3px 3px 0 #f3dfc4}
+.logo .wordmark{color:#192948;font-weight:800}
+.btn,.btn.dark{background:#b74b16;color:#fff;border:1px solid #b74b16}
+.btn:hover{background:#933911;border-color:#933911}
+.btn.secondary{background:#fffaf4;color:#8b3b18;border:1px solid #e5cbb1}
+.btn.secondary:hover{background:#ffedda;border-color:#c88a59}
+.social-post,.panel,.card,.category-tile,.modal{background:#fff;border-color:#eedfd1}
+.social-post{box-shadow:0 7px 24px #68401808}
+.post-author{background:linear-gradient(110deg,#fff5e6,#fff 75%)}
+.post-video{background:#f8f2e9}
+.post-actions>button:first-child{color:#263e69}
+.post-author .niche,.badge{background:#fff0dc;color:#814018}
+.bottom-nav{background:#fffdf9;border-color:#eedfd1}
+.bottom-nav button.active,.bottom-nav .active{color:#ad4310}
+.category-tile{border:1px solid #eedfd1;border-radius:16px;box-shadow:none}
+.category-tile:hover{border-color:#c98141;background:#fff6e9;transform:translateY(-2px)}
+.category-tile h3{color:#253859}
+.category-tile:nth-child(3n+1){border-top:3px solid #d46b23}
+.category-tile:nth-child(3n+2){border-top:3px solid #e1bc84}
+.category-tile:nth-child(3n){border-top:3px solid #344e7c}
+.notice{background:#fff2dd;border-color:#e7c89b;color:#6c401e}
+input:focus,select:focus,textarea:focus{outline:2px solid #334f7b;outline-offset:2px;border-color:#334f7b}
+.step-progress i{background:#c66320}
+.crew-local{margin:0 0 23px;padding:14px 16px;border-left:3px solid #d46b23;background:linear-gradient(100deg,#fff0d9,transparent);border-radius:0 12px 12px 0}
+.crew-local strong{display:block;font-size:18px;color:#8b3b18;line-height:1.6}
+.crew-local span{display:block;font-size:12px;color:#6f6b71;margin-top:4px}
+.hero,.trusted,.cta{background:#fff0db}.hero h1 em{color:#b74b16}
+footer{border-color:#eedfd1}a:focus-visible,button:focus-visible{outline:2px solid #334f7b;outline-offset:3px}
+.eyebrow,.feature-banner,.hero-proof b{color:#6f6b71}.eyebrow:before,.tag i{background:#c66320}.verified{color:#344e7c}.category.selected{background:#263e69;border-color:#263e69}#toast{background:#263e69}
+@media(max-width:640px){.crew-local{margin-bottom:18px}.crew-local strong{font-size:17px}}

@@ -35,9 +35,19 @@ test('Google OAuth enforces browser state, nonce, verified email and safe accoun
     let s=await begin();assert.equal((await finish(s,'wrong=value')).headers.get('location'),'/#auth-error=invalid-state');assert.equal(verifiedCalls,0);
     claims={sub:'google-1',email:'creator@example.com',email_verified:true,name:'Google Creator',nonce:s.nonce};
     let response=await finish(s);assert.equal(response.headers.get('location'),'/#dashboard');assert.ok(response.headers.get('set-cookie').includes('session='));
-    const creator=db.prepare('SELECT * FROM users WHERE email=?').get(claims.email);assert.equal(creator.role,'creator');assert.equal(creator.status,'pending');assert.equal(creator.password,null);assert.equal(db.prepare('SELECT COUNT(*) n FROM creator_profiles').get().n,1);
+    const creator=db.prepare('SELECT * FROM users WHERE email=?').get(claims.email);assert.equal(creator.role,'creator');assert.equal(creator.status,'approved');assert.equal(creator.password,null);assert.equal(db.prepare('SELECT COUNT(*) n FROM creator_profiles').get().n,1);
     assert.equal((await finish(s)).headers.get('location'),'/#auth-error=invalid-state');
     s=await begin('brand');claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#dashboard');assert.equal(db.prepare('SELECT role FROM users WHERE id=?').get(creator.id).role,'creator');
+    db.prepare("UPDATE users SET status='pending' WHERE id=?").run(creator.id);
+    db.prepare('INSERT INTO notifications VALUES(?,?,?)').run('old-review',creator.id,'Your ID is under review. Posting becomes available after admin approval.');
+    s=await begin();claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#dashboard');
+    assert.equal(db.prepare('SELECT status FROM users WHERE id=?').get(creator.id).status,'approved');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM notifications WHERE id='old-review'").get().n,0);
+    s=await begin('brand');claims={sub:'google-brand',email:'brand@example.com',email_verified:true,name:'Google Brand',nonce:s.nonce};
+    assert.equal((await finish(s)).headers.get('location'),'/#dashboard');
+    assert.equal(db.prepare('SELECT status FROM users WHERE email=?').get(claims.email).status,'approved');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM business_profiles').get().n,1);
+
     s=await begin();claims={sub:'unverified',email:'unverified@example.com',email_verified:false,nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=invalid-response');
     s=await begin();claims={sub:'nonce-mismatch',email:'x@example.com',email_verified:true,nonce:'wrong'};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=invalid-response');
     db.prepare("INSERT INTO users VALUES('local','Local','local@example.com','hash','brand','approved','{}')").run();
