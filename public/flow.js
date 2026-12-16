@@ -112,8 +112,9 @@ function changeProfilePhoto() {
 }
 function openSettings() {
   if(!user)return authScreen();
-  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button><a class="btn secondary" href="/api/auth/google?role=creator">Connect Google</a><button class="btn secondary" id="settings-logout">Log out</button></div>`);
+  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button><button class="btn secondary" id="settings-help">Need help</button><button class="btn secondary" id="settings-logout">Log out</button></div>`);
   $('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
+  $('#settings-help').onclick=()=>modal('<h2>Need help?</h2><p>Support options will be available here.</p>');
   $('#settings-logout').onclick=async()=>{try{await api('/logout',{method:'POST'});user=null;saved=[];setupValues={};setupStep=0;authEmail='';closeModal();history.replaceState(null,'','/#dashboard');authScreen()}catch(error){toast(error.message)}};
 }
 
