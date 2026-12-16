@@ -10,4 +10,4 @@ body{background:#fff;padding-right:210px;padding-bottom:30px}.app-top{height:74p
 
 .draft-save-notice{border:1px solid #edcfb4;background:#fff7ed;border-radius:10px;padding:16px;margin:18px 0 24px}.draft-save-notice strong{font-size:14px}.draft-save-notice p{font-size:12px;line-height:1.6;margin:8px 0}.draft-save-notice .check{font-size:13px;margin:10px 0}.draft-save-notice input[type=checkbox]{width:18px;height:18px;flex-shrink:0}
 
-.inquiry-card .draft-save-caption{font-size:12px;line-height:1.5;color:#667085;margin:8px 0 0;text-align:center;font-weight:400}
+.inquiry-card .draft-save-caption{font-size:11px;line-height:1.4;color:#667085;margin:6px 0 0;text-align:center;font-weight:400}
