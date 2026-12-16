@@ -45,7 +45,7 @@ async function installGoogleAuth(app, db, {
       error: 'Choose creator or brand.'
     });
     if(role==='brand' && ['login','signup'].includes(req.query.intent))return res.status(400).json({error:'Businesses can send requirements without an account.'});
-    if (req.user && ['blocked', 'rejected'].includes(req.user.status)) return res.sendStatus(403);
+    if (role!=='admin' && req.user && ['blocked', 'rejected'].includes(req.user.status)) return res.sendStatus(403);
     const intent=role==='admin'?'':(['login','signup'].includes(req.query.intent)?req.query.intent:'');
     const state = crypto.randomBytes(32).toString('base64url');
     const browser = crypto.randomBytes(32).toString('base64url');
