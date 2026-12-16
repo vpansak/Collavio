@@ -18,7 +18,7 @@ test('video embeds accept each selected provider and reject mismatched and unsaf
   for(const [platform,url] of [['YouTube','https://youtube.com.evil.test/watch?v=abcdefghijk'],['YouTube','javascript:alert(1)'],['Instagram','https://youtube.com/watch?v=abcdefghijk'],['Google Drive','https://drive.google.com/']])assert.throws(()=>videoEmbed(platform,url));
 });
 
-test('new creator is signed in but cannot publish before admin approval; approval exposes post without contact data',async()=>{
+test('signup activates accounts immediately; pending sessions and logins activate while moderation remains enforced',async()=>{
   const base=process.env.TEST_BASE_URL||'http://localhost:3000';
   const request=async(path,method='GET',body,cookie)=>{
     const r=await fetch(base+'/api'+path,{method,headers:{'Content-Type':'application/json',...(cookie?{cookie}:{})},body:body?JSON.stringify(body):undefined});
@@ -28,13 +28,23 @@ test('new creator is signed in but cannot publish before admin approval; approva
   const body={role:'creator',name:'New Creator',instagramUrl:`https://instagram.com/test.${suffix}/`,country:'IN',state:'UP',city:'Gorakhpur',dob:'2000-01-02',phone:'+919876543210',whatsapp:'+919876543210',email:`creator-${suffix}@example.com`,password:'TestPassword123!',confirmPassword:'TestPassword123!',terms:true};
   const created=await request('/register','POST',body);assert.equal(created.status,200);assert.ok(created.cookie);assert.ok(created.data.whatsappUrl);
   const cookie=created.cookie;
-  const session=await request('/session','GET',null,cookie);assert.equal(session.data.user.status,'pending');
+  const session=await request('/session','GET',null,cookie);assert.equal(session.data.user.status,'approved');assert.equal(created.data.status,'approved');
   const post={platform:'YouTube',url:'https://youtu.be/abcdefghijk'};
-  assert.equal((await request('/posts','POST',post,cookie)).status,403);
-  assert.equal((await request('/portfolio','POST',{url:post.url},cookie)).status,403);
-  assert.ok(!(await request('/creators')).data.some(c=>c.id===session.data.user.id));
+  assert.ok((await request('/creators')).data.some(c=>c.id===session.data.user.id));
   const admin=await request('/login','POST',{email:'admin@collab.studio',password:'DemoPass123!'});
-  assert.equal((await request('/users/'+session.data.user.id,'PATCH',{status:'approved'},admin.cookie)).status,200);
+  const setStatus=async status=>assert.equal((await request('/users/'+session.data.user.id,'PATCH',{status},admin.cookie)).status,200);
+  await setStatus('pending');
+  assert.equal((await request('/session','GET',null,cookie)).data.user.status,'approved');
+  await setStatus('pending');
+  const relogin=await request('/login','POST',{email:body.email,password:body.password});
+  assert.equal(relogin.status,200);
+  assert.equal((await request('/session','GET',null,relogin.cookie)).data.user.status,'approved');
+  for(const status of ['blocked','rejected']) {
+    await setStatus(status);
+    assert.equal((await request('/login','POST',{email:body.email,password:body.password})).status,403);
+    assert.equal((await request('/posts','POST',post,cookie)).status,403);
+  }
+  await setStatus('approved');
   assert.equal((await request('/posts','POST',post,cookie)).status,201);
   const feed=(await request('/posts?creator='+session.data.user.id)).data;
   assert.equal(feed.length,1);assert.equal(feed[0].handle,`test.${suffix}`);
@@ -42,4 +52,7 @@ test('new creator is signed in but cannot publish before admin approval; approva
   const users=(await request('/dashboard','GET',null,admin.cookie)).data.users;
   const details=JSON.parse(users.find(u=>u.id===session.data.user.id).details);
   assert.equal(details.password,undefined);assert.equal(details.confirmPassword,undefined);
+  const brand=await request('/register','POST',{role:'brand',name:'Instant Brand',email:`brand-${suffix}@example.com`,password:'TestPassword123!',terms:true});
+  assert.equal(brand.status,200);assert.equal(brand.data.status,'approved');
+  assert.equal((await request('/session','GET',null,brand.cookie)).data.user.status,'approved');
 });

@@ -110,19 +110,20 @@ async function installGoogleAuth(app, db, {
         const uid = crypto.randomUUID();
         const name = String(identity.name || email.split('@')[0]).slice(0, 120);
         await db.transaction(async () => {
-          await db.prepare("INSERT INTO users(id,name,email,password,role,status,details) VALUES(?,?,?,NULL,?,'pending',?)").run(uid, name, email, state.role, JSON.stringify({
+          await db.prepare("INSERT INTO users(id,name,email,password,role,status,details) VALUES(?,?,?,NULL,?,'approved',?)").run(uid, name, email, state.role, JSON.stringify({
             authProvider: 'google',
             emailVerified: true,
             onboardingRequired: true
           }));
           if (state.role === 'creator') await db.prepare("INSERT INTO creator_profiles(id,handle,city,category,followers,views,rating,engagement,about) VALUES(?,?,'','Lifestyle',0,0,0,0,'')").run(uid, 'creator_' + uid.replaceAll('-', '').slice(0, 12));else await db.prepare("INSERT INTO business_profiles VALUES(?,'','','')").run(uid);
           await db.prepare("INSERT INTO oauth_identities VALUES('google',?,?)").run(identity.sub, uid);
-          await db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run(crypto.randomUUID(), uid, 'Google account connected. Complete your profile; admin approval is required before your account goes public.');
-          for (const admin of await db.prepare("SELECT id FROM users WHERE role='admin'").all()) await db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run(crypto.randomUUID(), admin.id, `New ${state.role} Google registration: ${name}. Approval required.`);
+          await db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run(crypto.randomUUID(), uid, 'Google account connected. Your account is ready to use.');
+          for (const admin of await db.prepare("SELECT id FROM users WHERE role='admin'").all()) await db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run(crypto.randomUUID(), admin.id, `New ${state.role} Google registration: ${name}. Account active.`);
         });
         user = await db.prepare('SELECT * FROM users WHERE id=?').get(uid);
       }
       if (['blocked', 'rejected'].includes(user.status)) return fail('inactive-account');
+      user = await require('./account-access').approvePendingAccount(db, user);
       await createSession(req, res, user.id);
       res.redirect('/#dashboard');
     } catch (error) {

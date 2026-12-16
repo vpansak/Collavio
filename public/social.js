@@ -25,7 +25,7 @@ async function creatorSignup() {
   const fields = creatorSignupStep === 0
     ? field('name','Full name','text',true)+field('instagramUrl','Instagram profile URL','url',true)+field('whatsapp','WhatsApp number','tel',true)+field('phone','Phone number','tel',true)+field('email','Email ID','email',true)+locationSelect('country','Country',countries)+locationSelect('state','State / region',states,states.length>0)+field('city','City — type your city','text',true)+field('dob','Date of birth','date',true)
     : field('password','Password (at least 10 characters)','password',true)+field('confirmPassword','Confirm password','password',true);
-  modal(`<div class="eyebrow">CREATE ID AS CREATOR · ${creatorSignupStep+1} / 2</div><h2>${creatorSignupStep?'Secure your account':'Join Crew Mela'}</h2><form id="creator-signup"><div class="signup-fields">${fields}</div>${creatorSignupStep?'<label class="check"><input type="checkbox" name="terms" required> I accept the terms and privacy policy.</label><p class="tiny">Continue saves your account and opens WhatsApp to the Crew Mela admin with your application and the details you entered, including date of birth. Your password is never included. Review the message and press Send in WhatsApp. Your ID stays under review until approved.</p>':''}<p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creatorSignupStep?'<button type="button" class="btn secondary" id="signup-back">Back</button>':''}<button class="btn" type="submit">Continue</button></div></form>`,true);
+  modal(`<div class="eyebrow">CREATE ID AS CREATOR · ${creatorSignupStep+1} / 2</div><h2>${creatorSignupStep?'Secure your account':'Join Crew Mela'}</h2><form id="creator-signup"><div class="signup-fields">${fields}</div>${creatorSignupStep?'<label class="check"><input type="checkbox" name="terms" required> I accept the terms and privacy policy.</label><p class="tiny">Continue saves your account and opens WhatsApp to the Crew Mela admin with your application and the details you entered, including date of birth. Your password is never included. Review the message and press Send in WhatsApp. Your account is active immediately.</p>':''}<p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creatorSignupStep?'<button type="button" class="btn secondary" id="signup-back">Back</button>':''}<button class="btn" type="submit">Continue</button></div></form>`,true);
   if ($('#f-dob')) $('#f-dob').max = new Date().toISOString().slice(0,10);
   if ($('#f-country')) $('#f-country').onchange = async () => {
     Object.assign(registration,Object.fromEntries(new FormData($('#creator-signup'))));
@@ -90,7 +90,7 @@ categoryPage = function() {
 function openPost() {
   if(!user) return accountEntry();
   if(user.role!=='creator') return toast('Only creators can publish posts.');
-  if(user.status!=='approved') return modal('<h2>Your ID is under review</h2><p>You can post after the Crew Mela admin approves your account.</p>');
+  if(user.status!=='approved') return toast('This account is not active.');
   modal(`<h2>Create a post</h2><form id="new-post"><label for="post-platform">Platform</label><select id="post-platform" name="platform">${['Instagram','YouTube','Facebook','Google Drive'].map(p=>`<option>${p}</option>`).join('')}</select><label for="post-url">Video link</label><input id="post-url" name="url" type="url" required placeholder="https://"><p class="tiny">Use your own or authorized content. The video must allow embedding; Google Drive sharing must allow viewers to access it. Provider controls may open the original service.</p><p class="error" id="form-error" role="alert"></p><button class="btn" type="submit">Post</button></form>`);
   $('#new-post').onsubmit=async event=>{
     event.preventDefault();
@@ -102,16 +102,16 @@ function openPost() {
 
 dashboard = async function() {
   await marketplaceDashboard();
-  if(user?.role === 'admin' && dashTab === 'Creator Approvals') {
-    const pending=dashboardData.users.filter(u=>u.role==='creator' && u.status==='pending');
-    $('#dashboard-content')?.insertAdjacentHTML('beforeend',pending.map(u=>{
+  if(user?.role === 'admin' && dashTab === 'Creator Management') {
+    const applications=dashboardData.users.filter(u=>u.role==='creator');
+    $('#dashboard-content')?.insertAdjacentHTML('beforeend',applications.map(u=>{
       let details={};try{details=JSON.parse(u.details||'{}')}catch{}
       return `<section class="panel"><h3>${esc(u.name)} — application</h3><p>Application number: ${esc(u.id)}</p><dl>${['handle','instagramUrl','whatsapp','phone','email','countryName','stateName','city','dob'].map(key=>`<dt>${esc(({handle:'Username',instagramUrl:'Instagram',whatsapp:'WhatsApp',phone:'Phone',email:'Email',countryName:'Country',stateName:'State',city:'City',dob:'Date of birth'})[key])}</dt><dd>${esc(details[key]||'—')}</dd>`).join('')}</dl></section>`;
     }).join(''));
   }
   if(user?.role !== 'creator') return;
   const container=$('#dashboard-content');if(!container)return;
-  container.insertAdjacentHTML('afterbegin',`<div class="panel"><h3>Your posts</h3>${user.status!=='approved'?'<p>Your ID is under review. Posting unlocks after admin approval.</p>':''}<button class="btn" onclick="openPost()">＋ Post</button><div id="my-posts"></div></div>`);
+  container.insertAdjacentHTML('afterbegin',`<div class="panel"><h3>Your posts</h3><button class="btn" onclick="openPost()">＋ Post</button><div id="my-posts"></div></div>`);
   if(dashTab==='Portfolio') { const old=$('#portfolio-form');if(old)old.remove();const upload=$('#upload-form');if(upload)upload.remove(); }
   try { const posts=await api('/posts?creator='+encodeURIComponent(user.id));$('#my-posts').innerHTML=posts.map(feedPost).join(''); } catch(error) { toast(error.message); }
 };
