@@ -4,13 +4,14 @@ function validateOnboarding(body, role, email) {
   const text = (key, max = 160) => String(body[key] || '').trim().slice(0, max);
   const name = text('name', 120), city = text('city', 120);
   if (!name || !city) throw Error('Enter your name and city.');
-  if (text('email').toLowerCase() !== email.toLowerCase()) throw Error('Use your signed-in email address.');
+  const contactEmail=text('email',254).toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(contactEmail))throw Error('Enter a valid contact email address.');
   for (const key of ['whatsapp', 'phone']) if (!/^\+?[\d\s()-]{7,25}$/.test(text(key))) throw Error('Enter valid WhatsApp and contact numbers.');
   const country = Country.getCountryByCode(text('country'));
   const states = country ? State.getStatesOfCountry(country.isoCode) : [];
   const state = states.find(s => s.isoCode === text('state'));
   if (!country || (states.length && !state)) throw Error('Select your country and state.');
-  const result = {name, city, email, phone:text('phone'), whatsapp:text('whatsapp'), country:country.isoCode, countryName:country.name, state:state?.isoCode || '', stateName:state?.name || ''};
+  const result = {name, city, email:contactEmail,contactEmail, phone:text('phone'), whatsapp:text('whatsapp'), country:country.isoCode, countryName:country.name, state:state?.isoCode || '', stateName:state?.name || ''};
   const link = (key, hosts) => {
     const value = text(key, 1000);
     if (!value) return '';
@@ -20,12 +21,7 @@ function validateOnboarding(body, role, email) {
     return url.href;
   };
   if (role === 'creator') {
-    result.instagramUrl = link('instagramUrl', ['instagram.com']);
-    const match = result.instagramUrl.match(/^https:\/\/(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?(?:\?[^#]*)?$/);
-    if (!match || ['p','reel','reels','tv','stories','explore','accounts'].includes(match[1].toLowerCase())) throw Error('Enter your Instagram profile URL.');
-    result.handle = match[1];
-  if(!require('./creator-links').publicHandle(result.handle))throw Error('This Instagram username cannot be used as a public profile link.');
-
+    Object.assign(result,require('./instagram-profile').instagramProfile(text('instagramUrl',1000)));
     result.age = Number(body.age);
     if (!Number.isInteger(result.age) || result.age < 1 || result.age > 120) throw Error('Enter a valid age.');
     result.youtubeUrl = link('youtubeUrl', ['youtube.com','m.youtube.com','youtu.be']);
@@ -48,9 +44,12 @@ async function installOnboarding(app, db, auth) {
     const row = await db.prepare('SELECT name,email,role,details FROM users WHERE id=?').get(req.user.id);
     const details = JSON.parse(row.details || '{}');
     const allowed = ['instagramUrl','whatsapp','phone','country','state','city','age','instagramFollowers','youtubeSubscribers','youtubeUrl','facebookFollowers','facebookUrl','website','businessCategory','onboardingRequired'];
-    res.json({...Object.fromEntries(allowed.filter(k=>details[k] !== undefined).map(k=>[k,details[k]])),name:row.name,email:row.email,role:row.role,photoUrl:require('./profile-photo').photoUrl(req.user.id,details)});
+    res.json({...Object.fromEntries(allowed.filter(k=>details[k] !== undefined).map(k=>[k,details[k]])),name:row.name,email:details.contactEmail||details.email||row.email,role:row.role,photoUrl:require('./profile-photo').photoUrl(req.user.id,details)});
   });
   app.post('/api/onboarding', auth(), async (req,res) => {
+    const photoRow=await db.prepare('SELECT details FROM users WHERE id=?').get(req.user.id);
+    const savedPhoto=JSON.parse(photoRow?.details||'{}').profilePhoto;
+    if(!savedPhoto?.data||!savedPhoto.version)return res.status(400).json({error:'Upload a profile photo before finishing your profile.'});
     let details;
     try { details = validateOnboarding(req.body,req.user.role,req.user.email); }
     catch(error) { return res.status(400).json({error:error.message}); }

@@ -6,7 +6,8 @@ const basic={name:'Test Creator',email:'creator@example.com',instagramUrl:'https
 test('creator setup accepts blank optional socials and validates identity, location, age and links',()=>{
   const result=validateOnboarding(basic,'creator',basic.email);
   assert.equal(result.handle,'creator.flow');assert.equal(result.instagramFollowers,null);assert.equal(result.youtubeUrl,'');assert.equal(result.countryName,'India');
-  for(const change of [{email:'other@example.com'},{age:-1},{age:1.5},{state:'XX'},{instagramUrl:'https://instagram.com.evil.test/name/'},{instagramUrl:'https://instagram.com/reel/'},{youtubeUrl:'https://evil.test/video'},{facebookFollowers:-2},{website:'javascript:alert(1)',instagramFollowers:'lots'}])assert.throws(()=>validateOnboarding({...basic,...change},'creator',basic.email));
+  for(const change of [{email:'bad'},{age:-1},{age:1.5},{state:'XX'},{instagramUrl:'https://instagram.com.evil.test/name/'},{instagramUrl:'https://instagram.com/reel/'},{youtubeUrl:'https://evil.test/video'},{facebookFollowers:-2},{website:'javascript:alert(1)',instagramFollowers:'lots'}])assert.throws(()=>validateOnboarding({...basic,...change},'creator',basic.email));
+  assert.equal(validateOnboarding({...basic,email:'contact@example.com',instagramUrl:'@Creator.Flow'},'creator',basic.email).contactEmail,'contact@example.com');assert.equal(validateOnboarding({...basic,instagramUrl:'creator.flow'},'creator',basic.email).instagramUrl,'https://www.instagram.com/creator.flow/');
   const brand=validateOnboarding({...basic,businessCategory:'Hotel',website:''},'brand',basic.email);assert.equal(brand.website,'');assert.equal(brand.businessCategory,'Hotel');assert.equal(brand.age,undefined);
 });
 
@@ -18,13 +19,17 @@ test('authenticated creator and brand setup persists only own profile and suppor
   const created=await call('/register','POST',{...basic,email,instagramUrl:`https://instagram.com/setup.${suffix}/`,dob:'2000-01-02',role:'creator',password:'TestPassword123!',confirmPassword:'TestPassword123!',terms:true});
   assert.equal(created.status,200);const cookie=created.cookie;
   const body={...basic,email,instagramUrl:`https://instagram.com/final.${suffix}/`,role:'admin',instagramFollowers:1234,youtubeSubscribers:'',facebookFollowers:''};
-  assert.equal((await call('/onboarding','POST',{...body,email:'forged@example.com'},cookie)).status,400);
+  assert.equal((await call('/onboarding','POST',{...body,photoUrl:'/forged',profilePhoto:{data:'forged',version:'forged'}},cookie)).status,400);
+  const uploadPhoto=async cookie=>{const bytes=await require('sharp')({create:{width:40,height:40,channels:3,background:'#a64518'}}).png().toBuffer();const photo=new FormData();photo.append('photo',new Blob([bytes],{type:'image/png'}),'photo.png');const response=await fetch(base+'/profile-photo',{method:'POST',headers:{cookie},body:photo});assert.equal(response.status,200)};
+  await uploadPhoto(cookie);
+  const contactEmail='contact-'+suffix+'@example.com';body.email=contactEmail;body.instagramUrl='@final.'+suffix;
   assert.equal((await call('/onboarding','POST',body,cookie)).status,200);
-  const own=await call('/onboarding','GET',null,cookie);assert.equal(own.data.name,basic.name);assert.equal(own.data.role,'creator');assert.equal(own.data.onboardingRequired,false);assert.equal(own.data.password,undefined);
-  const session=await call('/session','GET',null,cookie);assert.equal(session.data.user.onboardingRequired,false);assert.equal(session.data.user.role,'creator');
+  const own=await call('/onboarding','GET',null,cookie);assert.equal(own.data.name,basic.name);assert.equal(own.data.email,contactEmail);assert.equal(own.data.contactEmail,undefined);assert.equal(own.data.role,'creator');assert.equal(own.data.onboardingRequired,false);assert.equal(own.data.password,undefined);
+  const session=await call('/session','GET',null,cookie);assert.equal(session.data.user.email,email);assert.equal(session.data.user.onboardingRequired,false);assert.equal(session.data.user.role,'creator');
   const creators=(await call('/creators?country=IN&state=UP&city=Gorakhpur&q=final.'+suffix)).data;
   assert.equal(creators.length,1);assert.equal(creators[0].followers,1234);for(const key of ['details','email','phone','whatsapp','age'])assert.equal(creators[0][key],undefined);
   const brandEmail=`brand-setup-${suffix}@example.com`;const brand=await call('/register','POST',{name:'Brand',email:brandEmail,role:'brand',password:'TestPassword123!',terms:true});assert.equal(brand.status,200);
+  await uploadPhoto(brand.cookie);
   assert.equal((await call('/onboarding','POST',{...basic,email:brandEmail,name:'My Hotel',businessCategory:'Hotel',website:''},brand.cookie)).status,200);
   const ownBrand=(await call('/onboarding','GET',null,brand.cookie)).data;assert.equal(ownBrand.businessCategory,'Hotel');assert.equal(ownBrand.website,'');assert.equal(ownBrand.role,'brand');
 });

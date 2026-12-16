@@ -29,32 +29,20 @@ bottom = function() {
 };
 footer = function() { return bottom(); };
 
-function authScreen(signup = false, error = '', password = false) {
+function authScreen(signup = false, error = '') {
   authSignup=signup;
-  $('#app').innerHTML=header()+`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Join CreoMela':'Log in to CreoMela'}</h1><p>${signup?'A place for creators and brands.':'Your creators, your stories, your community.'}</p>${signup?`<fieldset class="role-choice"><legend>Join as</legend><label><input type="radio" name="account-role" value="creator" checked> Creator</label><label><input type="radio" name="account-role" value="brand"> Brand</label></fieldset>`:''}<button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button>${!signup?`<div class="auth-divider">or</div><form id="email-login"><label for="login-email">Email</label><input id="login-email" name="email" type="email" required autocomplete="email" value="${esc(authEmail)}">${password?'<label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password">':''}<p class="error" id="form-error" role="alert">${esc(error)}</p><button class="btn secondary" type="submit">${password?'Log in':'Continue'}</button></form>`:`<p class="tiny">Google verifies your email. Next, complete your profile. No new password needed.</p><p class="error" id="form-error" role="alert">${esc(error)}</p>`}<p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create an account'}</button></p></section></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button><p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`+footer();
   $('#auth-switch').onclick=()=>authScreen(!signup);
   $('#google-continue').onclick=async()=>{
     const button=$('#google-continue');button.disabled=true;
-    try {
-      const providers=await api('/auth/providers');
-      if(!providers.google)throw Error('Google sign-in is temporarily unavailable. Please try again shortly.');
-      const role=signup?document.querySelector('[name=account-role]:checked').value:'creator';
-      location.assign('/api/auth/google?role='+role);
-    }catch(error){$('#form-error').textContent=error.message;button.disabled=false}
-  };
-  if($('#email-login'))$('#email-login').onsubmit=async event=>{
-    event.preventDefault();authEmail=$('#login-email').value.trim();
-    if(!password)return authScreen(false,'',true);
-    const button=event.target.querySelector('button');button.disabled=true;
-    try{
-      await api('/login',{method:'POST',body:JSON.stringify({email:authEmail,password:$('#login-password').value})});
-      await refreshSession();location.hash=user.onboardingRequired?'onboarding':'dashboard';await route();
-    }catch(error){$('#form-error').textContent=error.message;button.disabled=false}
+    try{const providers=await api('/auth/providers');if(!providers.google)throw Error('Google sign-in is temporarily unavailable. Please try again shortly.');location.assign('/api/auth/google?role=creator&intent='+(signup?'signup':'login'))}
+    catch(error){$('#form-error').textContent=error.message;button.disabled=false}
   };
 }
+
 login = function(){closeModal();history.replaceState(null,'','/#dashboard');authScreen(false)};
 accountEntry = login;
-register = function(role){closeModal();authScreen(true);const option=document.querySelector(`[name=account-role][value="${role}"]`);if(option)option.checked=true};
+register = function(){closeModal();authScreen(true)};
 
 function setupField(name,label,type='text',required=false) {
   const value=setupValues[name] ?? '';
@@ -75,11 +63,11 @@ async function setupScreen(edit = false) {
   const locationFields=setupSelect('country','Country',countries)+setupSelect('state','State / region',states,states.length>0)+setupField('city','City','text',true);
   let fields;
   if(creator && setupStep===1) {
-    fields=setupField('instagramFollowers','Instagram followers (optional)','number')+setupField('youtubeUrl','YouTube channel link (optional)','url')+setupField('youtubeSubscribers','YouTube subscribers (optional)','number')+setupField('facebookUrl','Facebook page link (optional)','url')+setupField('facebookFollowers','Facebook followers (optional)','number');
+    fields='<div class="setup-social-pair">'+setupField('youtubeUrl','YouTube channel link (optional)','url')+setupField('youtubeSubscribers','Subscribers (optional)','number')+'</div><div class="setup-social-pair">'+setupField('facebookUrl','Facebook page link (optional)','url')+setupField('facebookFollowers','Followers (optional)','number')+'</div>';
   }else{
-    fields=setupField('name',creator?'Full name':'Brand name','text',true)+(creator?setupField('instagramUrl','Instagram profile URL','url',true):'')+(creator?setupField('whatsapp','WhatsApp number','tel',true)+setupField('phone','Contact number','tel',true):setupField('phone','Brand contact number','tel',true)+setupField('whatsapp','WhatsApp number','tel',true))+setupField('email','Email','email',true)+(creator?setupField('age','Age','number',true):setupField('website','Brand website (optional)','url')+setupSelect('businessCategory','Brand category',[...allCategories.filter(name=>name!=='Other'),...(!allCategories.includes(setupValues.businessCategory)&&setupValues.businessCategory&&setupValues.businessCategory!=='Other'?[setupValues.businessCategory]:[]),'Other'].map(name=>({code:name,name})))+'<div id="custom-category-field" hidden>'+setupField('customCategory','Describe your category','text')+'</div>')+locationFields;
+    fields=setupField('name',creator?'Full name':'Brand name','text',true)+(creator?setupField('instagramUrl','Instagram username or profile URL','text',true):'')+(creator?setupField('whatsapp','WhatsApp number','tel',true)+setupField('phone','Contact number','tel',true):setupField('phone','Brand contact number','tel',true)+setupField('whatsapp','WhatsApp number','tel',true))+setupField('email','Contact email','email',true)+(creator?setupField('age','Age','number',true):setupField('website','Brand website (optional)','url')+setupSelect('businessCategory','Brand category',[...allCategories.filter(name=>name!=='Other'),...(!allCategories.includes(setupValues.businessCategory)&&setupValues.businessCategory&&setupValues.businessCategory!=='Other'?[setupValues.businessCategory]:[]),'Other'].map(name=>({code:name,name})))+'<div id="custom-category-field" hidden>'+setupField('customCategory','Describe your category','text')+'</div>')+locationFields;
   }
-  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Add your profile details.'}</p>${!setupStep?`<div class="setup-photo"><button class="profile-photo-button" type="button" aria-label="Change profile photo" onclick="changeProfilePhoto()">${avatarMarkup(setupValues.photoUrl,setupValues.name)}</button><button type="button" class="text-button" onclick="changeProfilePhoto()">Change profile photo</button></div>`:''}<form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Continue to post':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Add your profile details.'}</p>${!setupStep?`<div class="setup-photo"><button class="profile-photo-button" type="button" aria-label="Change profile photo" onclick="changeProfilePhoto()">${avatarMarkup(setupValues.photoUrl,setupValues.name)}</button><button type="button" class="text-button" onclick="changeProfilePhoto()">${setupValues.photoUrl?'Change profile photo':'Add profile photo *'}</button></div>`:''}<form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Finish profile':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
   if($('#setup-businessCategory')){const select=$('#setup-businessCategory'),custom=$('#setup-customCategory');const toggle=()=>{$('#custom-category-field').hidden=select.value!=='Other';custom.required=select.value==='Other';custom.maxLength=80};select.onchange=toggle;toggle()}
   if($('#setup-country'))$('#setup-country').onchange=async()=>{
     Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))));setupValues.state='';
@@ -88,6 +76,7 @@ async function setupScreen(edit = false) {
   if($('#setup-back'))$('#setup-back').onclick=()=>{Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))));setupStep=0;setupScreen(edit)};
   $('#setup-form').onsubmit=async event=>{
     event.preventDefault();Object.assign(setupValues,Object.fromEntries(new FormData(event.target)));
+    if(!setupValues.photoUrl){$('#form-error').textContent='Upload a profile photo to continue.';return}
     if(creator && setupStep===0){setupStep=1;return setupScreen(edit)}
     if(!creator&&setupValues.businessCategory==='Other'){setupValues.businessCategory=String(setupValues.customCategory||'').trim();if(!setupValues.businessCategory){$('#form-error').textContent='Describe your category.';return}}
     const button=event.target.querySelector('[type=submit]');button.disabled=true;
@@ -242,11 +231,16 @@ route = async function() {
     if(publicMatch)return publicCreatorPage(publicMatch[1]);
     if(location.hash.startsWith('#auth-error=')){
       const code=location.hash.slice(12);history.replaceState(null,'','/#dashboard');
-      const messages={'account-exists':'This email already has a password account. Log in with your password, then connect Google from your profile.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};
+      if(['registered-creator','registered-business','business-account'].includes(code)){
+        const business=code!=='registered-creator';authScreen(false);
+        modal(`<h2>Account already created</h2><p>${business?'You are already registered as a business. Businesses can send requirements without an account.':'You are already registered as a creator. Log in with Google to open your existing profile.'}</p><button class="btn" id="registered-account-action">${business?'Send a requirement':'Log in'}</button>`);
+        $('#registered-account-action').onclick=()=>{closeModal();if(business){location.hash='categories';categoryPage()}else authScreen(false)};return;
+      }
+      const messages={'account-exists':'Your account already exists. Continue with Google to log in.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};
       return authScreen(false,messages[code]||'Google sign-in could not be completed. Please try again.');
     }
     if(location.hash.startsWith('#category/'))return publicCreatorPage('',decodeURIComponent(location.hash.slice(10)));
-    if(user?.onboardingRequired || location.hash==='#onboarding')return beginSetup();
+    if(location.hash==='#onboarding')return beginSetup();
     if(location.hash.startsWith('#dashboard') || location.hash==='#profile')return dashboard();
     if(location.hash==='#categories')return categoryPage();
     if(location.hash==='#explore')return searchScreen();

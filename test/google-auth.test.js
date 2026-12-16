@@ -30,7 +30,8 @@ test('Google OAuth enforces browser state, nonce, verified email and safe accoun
     assert.equal((await get('/api/auth/google?role=creator')).headers.get('location'),'/#auth-error=not-configured');
     process.env.GOOGLE_CLIENT_ID='test-client';process.env.GOOGLE_CLIENT_SECRET='test-secret';process.env.GOOGLE_REDIRECT_URI='http://localhost:3000/api/auth/google/callback';
     assert.equal((await get('/api/auth/google?role=invalid')).status,400);
-    const begin=async(role='creator')=>{const r=await get('/api/auth/google?role='+role);const url=new URL(r.headers.get('location'));assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.ok(url.searchParams.get('code_challenge'));return {state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),cookie:r.headers.get('set-cookie').split(';')[0]}};
+    assert.equal((await get('/api/auth/google?role=brand&intent=signup')).status,400);
+    const begin=async(role='creator',intent='')=>{const r=await get('/api/auth/google?role='+role+(intent?'&intent='+intent:''));const url=new URL(r.headers.get('location'));assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.ok(url.searchParams.get('code_challenge'));return {state:url.searchParams.get('state'),nonce:url.searchParams.get('nonce'),cookie:r.headers.get('set-cookie').split(';')[0]}};
     const finish=(s,cookie=s.cookie)=>get('/api/auth/google/callback?code=test&state='+s.state,cookie);
     let s=await begin();assert.equal((await finish(s,'wrong=value')).headers.get('location'),'/#auth-error=invalid-state');assert.equal(verifiedCalls,0);
     claims={sub:'google-1',email:'creator@example.com',email_verified:true,name:'Google Creator',nonce:s.nonce};
@@ -49,6 +50,16 @@ test('Google OAuth enforces browser state, nonce, verified email and safe accoun
     assert.equal(db.prepare('SELECT COUNT(*) n FROM business_profiles').get().n,1);
     db.prepare("UPDATE users SET details='{}' WHERE email=?").run(claims.email);s=await begin('brand');claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#dashboard');
 
+    s=await begin('creator','signup');claims={sub:'new-google-only',email:'new-google-only@example.com',email_verified:true,name:'New Creator',nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#onboarding');assert.equal(db.prepare("SELECT role FROM users WHERE email='new-google-only@example.com'").get().role,'creator');
+    db.prepare("UPDATE users SET details='{}' WHERE email='new-google-only@example.com'").run();s=await begin('creator','login');claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#dashboard');
+    s=await begin('creator','signup');claims={sub:'google-1',email:'creator@example.com',email_verified:true,nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=registered-creator');
+    s=await begin('creator','signup');claims={sub:'google-brand',email:'brand@example.com',email_verified:true,nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=registered-business');
+    s=await begin('creator','login');claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#auth-error=business-account');
+    db.prepare("INSERT INTO users VALUES('google-only-local','Local Creator','google-only@example.com','hash','creator','approved','{}')").run();
+    s=await begin('creator','login');claims={sub:'google-only-subject',email:'google-only@example.com',email_verified:true,nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#dashboard');assert.equal(db.prepare("SELECT user_id FROM oauth_identities WHERE subject='google-only-subject'").get().user_id,'google-only-local');
+    db.prepare("INSERT INTO users VALUES('admin-owner','Admin','admin-owner@example.com',NULL,'admin','approved','{}')").run();
+    db.prepare("INSERT INTO oauth_identities VALUES('google','admin-owner-subject','admin-owner')").run();
+    signedIn='admin-owner';s=await begin('creator','login');claims={sub:'admin-owner-subject',email:'admin-owner@example.com',email_verified:true,name:'Creator Owner',nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#onboarding');assert.equal(db.prepare("SELECT role FROM users WHERE id='admin-owner'").get().role,'creator');assert.ok(db.prepare("SELECT id FROM creator_profiles WHERE id='admin-owner'").get());signedIn=null;
     s=await begin();claims={sub:'unverified',email:'unverified@example.com',email_verified:false,nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=invalid-response');
     s=await begin();claims={sub:'nonce-mismatch',email:'x@example.com',email_verified:true,nonce:'wrong'};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=invalid-response');
     db.prepare("INSERT INTO users VALUES('local','Local','local@example.com','hash','brand','approved','{}')").run();
