@@ -107,6 +107,7 @@ async function createApp() {
   });
   await require('./onboarding').installOnboarding(app, db, auth);
   require('./profile-photo').installProfilePhotos(app, db, auth);
+  require('./creator-links').installCreatorLinks(app, db, auth);
   const createSession = async (req, res, userId) => {
     await require('./account-access').approvePendingAccount(db, await one('SELECT id,status FROM users WHERE id=?', userId));
     if (req.cookies.session) await run('DELETE FROM sessions WHERE token=?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'));

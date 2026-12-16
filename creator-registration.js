@@ -4,6 +4,7 @@ function creatorDetails(body) {
   const url = new URL(body.instagramUrl);
   const match = url.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/?$/);
   if (url.protocol !== 'https:' || !['instagram.com', 'www.instagram.com'].includes(url.hostname) || !match || ['reel','reels','p','stories','explore','accounts'].includes(match[1].toLowerCase())) throw Error('Enter your Instagram profile URL, not a post or reel.');
+  if(!require('./creator-links').publicHandle(match[1]))throw Error('This Instagram username cannot be used as a public profile link.');
   const country = Country.getCountryByCode(body.country);
   const states = State.getStatesOfCountry(body.country);
   if (!country || (states.length && !states.some(state => state.isoCode === body.state))) throw Error('Select a country and its state or region.');
