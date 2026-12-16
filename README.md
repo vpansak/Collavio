@@ -1,14 +1,16 @@
-# Crew Mela
+# CreoMela
 
-## Creator feed and WhatsApp application flow
+## Account setup and navigation
 
-Home now shows a feed of linked videos. Profile offers Create ID as Creator, Create ID as Brand, and sign-in for existing users. Creator registration asks for name, Instagram profile URL, WhatsApp number, phone, email, country, state/region, manually entered city and date of birth, followed by password and confirmation. Country/state choices use the `country-state-city` dataset; countries with no listed subdivisions do not require a state.
+CreoMela has four main destinations: Home, Search, Category and Profile. Desktop navigation is on the right; mobile navigation is fixed at the bottom. Profile settings contains logout. Home shows creator video posts without marketing sections.
 
-After saving the account, Continue signs the creator in with approved status and opens the admin WhatsApp chat with a prefilled application message. The user must press Send in WhatsApp. Passwords are excluded from the message and saved details. The form explains which personal details will be included. The application number is the account ID. This flow does not automatically verify contact ownership.
+Profile offers email-first login for existing password accounts and Continue with Google. New accounts choose Creator or Brand, then verify their email with Google. There is no password creation step in the Google signup flow. New Google accounts proceed to profile setup; returning accounts with completed profiles go to their dashboard. Approval is automatic.
 
-Creators are approved automatically at signup and login and can publish immediately. Existing pending sessions activate on their next request. Blocked and rejected accounts remain inactive. Profile → Post provides Instagram, YouTube, Facebook and Google Drive options followed by a video URL. Supported links appear on the profile and home feed using provider embeds; video files are not copied to Crew Mela. Embedding depends on public sharing, provider settings, cookies and region restrictions. Original provider controls and outbound links remain available. Existing portfolio data is reused, so this change does not require a new database migration.
+Creators enter name, Instagram profile URL, WhatsApp and contact numbers, email, age, country/state and a manually entered city. A second step collects optional Instagram follower count, YouTube channel/subscribers and Facebook page/followers. Completing setup opens the Post form directly. Brands enter brand name, contact/WhatsApp numbers, email, optional website, category and location, then browse creators. Google-verified email cannot be replaced through profile setup.
 
-The original Neon schema migration and Vercel environment setup must still be completed for live signup and posts to work. The frontend remains visible when the API is unavailable, but cannot save applications without the database.
+Setup uses the existing private user details and creator/business profile tables; no new schema migration or environment variables are needed. Existing password accounts can still sign in. Explicitly blocked/rejected users remain inactive. Country/state options use the country-state-city dataset.
+
+Posts support Instagram, YouTube, Facebook and Google Drive embeds. Video files remain with the provider. Sharing permissions, embed availability and original provider controls still apply. Creator discovery supports country, state, city, category, name and username filters. Private contact details and age are not included in public discovery.
 
 A working creator marketplace with Express, vanilla JavaScript, and Neon-compatible PostgreSQL persistence (Node 24). SQLite remains available for local development. Start with `npm install && npm start`; listens on `0.0.0.0:3000`.
 
@@ -58,7 +60,7 @@ PostgreSQL application queries are asynchronous, parameterized, and pooled. OAut
 
 ## Google login
 
-Google sign-in uses authorization code flow with PKCE, one-time browser-bound state, nonce validation, and Google-signed ID-token verification. Access/refresh tokens are not stored. New users choose Creator or Brand and go straight to their dashboard with an approved account. Existing password accounts must sign in first and use **My Profile → Connect Google** with the same verified Google email; matching emails are never silently linked. Existing Google users retain their role; pending accounts are activated on login. Blocked and rejected accounts stay inactive.
+Google sign-in uses authorization code flow with PKCE, one-time browser-bound state, nonce validation, and Google-signed ID-token verification. Access/refresh tokens are not stored. New users choose Creator or Brand and complete their profile after Google verification. Returning users with complete profiles go straight to the dashboard. Existing password accounts must sign in first and use **My Profile → Connect Google** with the same verified Google email; matching emails are never silently linked. Existing Google users retain their role; pending accounts are activated on login. Blocked and rejected accounts stay inactive.
 
 1. In Google Cloud Console, configure the OAuth consent screen and create an OAuth client with application type **Web application**. While in testing mode, add your intended test users.
 2. Add the exact authorized redirect URI: `https://YOUR-DOMAIN/api/auth/google/callback` (local development: `http://localhost:3000/api/auth/google/callback`).

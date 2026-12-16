@@ -1,0 +1,153 @@
+// Final app shell and Google-first account setup.
+const priorHome = home;
+const priorRoute = route;
+window.removeEventListener('hashchange', priorRoute);
+let setupValues = {}, setupStep = 0, authEmail = '', authSignup = false;
+
+header = function() {
+  return `<header class="app-top"><a class="logo" href="#"><span class="brandmark" aria-hidden="true">CM</span><span class="wordmark">CreoMela</span></a></header>`;
+};
+bottom = function() {
+  const current = location.hash;
+  return `<nav class="app-navigation" aria-label="Main navigation">${[['','⌂','Home'],['explore','⌕','Search'],['categories','▦','Category'],['dashboard','♙','Profile']].map(([hash,icon,label])=>`<a href="#${hash}" ${current==='#'+hash || (hash==='dashboard' && current==='#onboarding') || (!hash && !current)?'aria-current="page"':''}><span aria-hidden="true">${icon}</span><b>${label}</b></a>`).join('')}</nav>`;
+};
+footer = function() { return bottom(); };
+
+function authScreen(signup = false, error = '', password = false) {
+  authSignup=signup;
+  $('#app').innerHTML=header()+`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Join CreoMela':'Log in to CreoMela'}</h1><p>${signup?'A place for creators and brands.':'Your creators, your stories, your community.'}</p>${signup?`<fieldset class="role-choice"><legend>Join as</legend><label><input type="radio" name="account-role" value="creator" checked> Creator</label><label><input type="radio" name="account-role" value="brand"> Brand</label></fieldset>`:''}<button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button>${!signup?`<div class="auth-divider">or</div><form id="email-login"><label for="login-email">Email</label><input id="login-email" name="email" type="email" required autocomplete="email" value="${esc(authEmail)}">${password?'<label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password">':''}<p class="error" id="form-error" role="alert">${esc(error)}</p><button class="btn secondary" type="submit">${password?'Log in':'Continue'}</button></form>`:`<p class="tiny">Google verifies your email. Next, complete your profile. No new password needed.</p><p class="error" id="form-error" role="alert">${esc(error)}</p>`}<p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create an account'}</button></p></section></main>`+footer();
+  $('#auth-switch').onclick=()=>authScreen(!signup);
+  $('#google-continue').onclick=async()=>{
+    const button=$('#google-continue');button.disabled=true;
+    try {
+      const providers=await api('/auth/providers');
+      if(!providers.google)throw Error('Google sign-in is temporarily unavailable. Please try again shortly.');
+      const role=signup?document.querySelector('[name=account-role]:checked').value:'creator';
+      location.assign('/api/auth/google?role='+role);
+    }catch(error){$('#form-error').textContent=error.message;button.disabled=false}
+  };
+  if($('#email-login'))$('#email-login').onsubmit=async event=>{
+    event.preventDefault();authEmail=$('#login-email').value.trim();
+    if(!password)return authScreen(false,'',true);
+    const button=event.target.querySelector('button');button.disabled=true;
+    try{
+      await api('/login',{method:'POST',body:JSON.stringify({email:authEmail,password:$('#login-password').value})});
+      await refreshSession();location.hash=user.onboardingRequired?'onboarding':'dashboard';await route();
+    }catch(error){$('#form-error').textContent=error.message;button.disabled=false}
+  };
+}
+login = function(){closeModal();history.replaceState(null,'','/#dashboard');authScreen(false)};
+accountEntry = login;
+register = function(role){closeModal();authScreen(true);const option=document.querySelector(`[name=account-role][value="${role}"]`);if(option)option.checked=true};
+
+function setupField(name,label,type='text',required=false) {
+  const value=setupValues[name] ?? '';
+  return `<div><label for="setup-${name}">${label}${required?' *':''}</label><input id="setup-${name}" name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${name==='email'?'readonly autocomplete="email"':''} ${type==='number'?'min="0" step="1"':''} ${name==='age'?'max="120"':''}></div>`;
+}
+function setupSelect(name,label,values,required=true) {
+  return `<div><label for="setup-${name}">${label}${required?' *':''}</label><select id="setup-${name}" name="${name}" ${required?'required':''}><option value="">Select ${label.toLowerCase()}</option>${values.map(v=>`<option value="${esc(v.code)}" ${setupValues[name]===v.code?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>`;
+}
+async function beginSetup(edit = false) {
+  if(!user)return authScreen();
+  try {setupValues=await api('/onboarding');setupStep=0;await setupScreen(edit)}catch(error){toast(error.message)}
+}
+async function setupScreen(edit = false) {
+  const creator=user.role==='creator';
+  const countries=await api('/locations');
+  const states=setupValues.country?await api('/locations?country='+encodeURIComponent(setupValues.country)):[];
+  const locationFields=setupSelect('country','Country',countries)+setupSelect('state','State / region',states,states.length>0)+setupField('city','City','text',true);
+  let fields;
+  if(creator && setupStep===1) {
+    fields=setupField('instagramFollowers','Instagram followers (optional)','number')+setupField('youtubeUrl','YouTube channel link (optional)','url')+setupField('youtubeSubscribers','YouTube subscribers (optional)','number')+setupField('facebookUrl','Facebook page link (optional)','url')+setupField('facebookFollowers','Facebook followers (optional)','number');
+  }else{
+    fields=setupField('name',creator?'Full name':'Brand name','text',true)+(creator?setupField('instagramUrl','Instagram profile URL','url',true):'')+(creator?setupField('whatsapp','WhatsApp number','tel',true)+setupField('phone','Contact number','tel',true):setupField('phone','Brand contact number','tel',true)+setupField('whatsapp','WhatsApp number','tel',true))+setupField('email','Email','email',true)+(creator?setupField('age','Age','number',true):setupField('website','Brand website (optional)','url')+setupSelect('businessCategory','Brand category',allCategories.map(name=>({code:name,name}))))+locationFields;
+  }
+  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Your account email is already filled in.'}</p><form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Continue to post':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
+  if($('#setup-country'))$('#setup-country').onchange=async()=>{
+    Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))));setupValues.state='';
+    try { await setupScreen(edit);$('#setup-state')?.focus() } catch(error){$('#form-error').textContent=error.message}
+  };
+  if($('#setup-back'))$('#setup-back').onclick=()=>{Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))));setupStep=0;setupScreen(edit)};
+  $('#setup-form').onsubmit=async event=>{
+    event.preventDefault();Object.assign(setupValues,Object.fromEntries(new FormData(event.target)));
+    if(creator && setupStep===0){setupStep=1;return setupScreen(edit)}
+    const button=event.target.querySelector('[type=submit]');button.disabled=true;
+    try{
+      await api('/onboarding',{method:'POST',body:JSON.stringify(setupValues)});await refreshSession();
+      const hash=creator?'dashboard':'explore';history.replaceState(null,'','/#'+hash);await route();
+      if(creator && !edit)openPost();
+    }catch(error){$('#form-error').textContent=error.message;button.disabled=false}
+  };
+}
+function openSettings() {
+  if(!user)return authScreen();
+  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options">${user.role!=='admin'?'<button class="btn secondary" id="edit-details">Edit profile</button><a class="btn secondary" href="/api/auth/google?role='+user.role+'">Connect Google</a>':'<button class="btn secondary" id="admin-workspace">Manage workspace</button>'}<button class="btn secondary" id="settings-logout">Log out</button></div>`);
+  if($('#edit-details'))$('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
+  if($('#admin-workspace'))$('#admin-workspace').onclick=()=>{closeModal();marketplaceDashboard()};
+  $('#settings-logout').onclick=async()=>{try{await api('/logout',{method:'POST'});user=null;saved=[];setupValues={};setupStep=0;authEmail='';closeModal();history.replaceState(null,'','/#dashboard');authScreen()}catch(error){toast(error.message)}};
+}
+
+dashboard = async function() {
+  if(!user)return authScreen();
+  if(user.onboardingRequired)return beginSetup();
+  if(user.role==='admin') {
+    await marketplaceDashboard();
+    $('.dashboard')?.insertAdjacentHTML('afterbegin','<button class="icon-button profile-settings" aria-label="Settings" onclick="openSettings()">⚙</button>');
+    return;
+  }
+  try {
+    const details=await api('/onboarding');
+    const posts=user.role==='creator'?await api('/posts?creator='+encodeURIComponent(user.id)):[];
+    const handle=details.instagramUrl?new URL(details.instagramUrl).pathname.split('/').filter(Boolean)[0]:user.name;
+    $('#app').innerHTML=header()+`<main class="social-feed own-profile"><div class="profile-title"><h1>${esc(handle)}</h1><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><section class="profile-summary"><div class="profile-initial">${esc(user.name.charAt(0).toUpperCase())}</div><div><h2>${esc(user.name)}</h2><p>${user.role==='creator'?'Creator':'Brand'}${details.city?' · '+esc(details.city):''}</p><span>${user.role==='creator'?posts.length+(posts.length===1?' post':' posts'):esc(details.businessCategory||'')}</span></div></section><div class="profile-buttons"><button class="btn secondary" id="profile-edit">Edit profile</button>${user.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':'<a class="btn" href="#explore">Browse creators</a>'}</div><div id="my-posts">${posts.length?posts.map(feedPost).join(''):user.role==='creator'?'<div class="empty"><b>Share your first post.</b>Add a video link to show your work.</div>':'<div class="empty"><b>Find your next creator.</b>Search by name, category or location.</div>'}</div></main>`+footer();
+    $('#profile-edit').onclick=()=>beginSetup(true);
+  }catch(error){toast(error.message)}
+};
+
+home = async function() {
+  if(location.hash==='#explore')return searchScreen();
+  await priorHome();
+  $('.crew-local')?.remove();
+  const heading=$('.feed-heading');if(heading)heading.innerHTML=`<h1>Feed</h1>${user?.role==='creator'?'<button class="icon-button" aria-label="Create post" onclick="openPost()">＋</button>':''}`;
+  const empty=$('#social-posts .empty');if(empty)empty.innerHTML='<b>No posts yet.</b>Creator posts will appear here.';
+};
+card = function(creator) {
+  return `<article class="creator-result"><button class="creator-result-main" onclick="profile('${esc(creator.id)}')">${creator.image?`<img class="avatar" src="${photo(creator.image,100)}" alt="">`:`<span class="avatar avatar-initial" aria-hidden="true">${esc(creator.name.charAt(0).toUpperCase())}</span>`}<span><h3>${esc(creator.name)}</h3><small>@${esc(creator.handle)}</small><small>${esc([creator.city,creator.category].filter(Boolean).join(' · '))}</small></span></button><button class="btn secondary" onclick="collaborate('${esc(creator.id)}')">Contact</button></article>`;
+};
+profile = async function(id) {
+  try {
+    const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(id)),api('/posts?creator='+encodeURIComponent(id))]);
+    modal(`<div class="profile-summary"><div class="profile-initial">${esc(creator.name.charAt(0).toUpperCase())}</div><div><h2>${esc(creator.name)}</h2><p>@${esc(creator.handle)}</p><span>${esc([creator.city,creator.category].filter(Boolean).join(' · '))}</span></div></div><p>${esc(creator.about||'')}</p><button class="btn" onclick="collaborate('${esc(id)}')">Contact</button><h3>Posts</h3>${posts.length?posts.map(feedPost).join(''):'<p>No posts yet.</p>'}`,true);
+  }catch(error){toast(error.message)}
+};
+async function searchScreen() {
+  const countries=await api('/locations');
+  $('#app').innerHTML=header()+`<main class="social-feed"><h1>Search</h1><form id="search-form"><label for="search" class="sr-only">Search creators</label><input id="search" type="search" placeholder="Search creators, usernames or content" value="${esc(query)}"><div class="browse-location"><label>Country<select id="browse-country"><option value="">All countries</option>${countries.map(c=>`<option value="${c.code}">${esc(c.name)}</option>`).join('')}</select></label><label>State<select id="browse-state"><option value="">All states</option></select></label><label>City<input id="city" placeholder="Type a city"></label></div><button class="btn" type="submit">Search</button></form><p id="results" aria-live="polite"></p><div id="feed" class="grid"></div></main>`+footer();
+  const draw=async()=>{
+    const params=new URLSearchParams({q:query,category,country:$('#browse-country').value,state:$('#browse-state').value,city:$('#city').value});
+    try{creators=await api('/creators?'+params);$('#results').textContent=creators.length+(creators.length===1?' creator':' creators');$('#feed').innerHTML=creators.length?creators.map(card).join(''):'<div class="empty"><b>No creators found.</b>Try another name or location.</div>'}catch(error){toast(error.message)}
+  };
+  $('#browse-country').onchange=async()=>{
+    try{const states=$('#browse-country').value?await api('/locations?country='+encodeURIComponent($('#browse-country').value)):[];$('#browse-state').innerHTML='<option value="">All states</option>'+states.map(s=>`<option value="${s.code}">${esc(s.name)}</option>`).join('');await draw()}catch(error){toast(error.message)}
+  };
+  $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value.trim();draw()};
+  $('#browse-state').onchange=draw;
+  await draw();
+}
+
+route = async function() {
+  try {
+    if(location.hash.startsWith('#auth-error=')){
+      const code=location.hash.slice(12);history.replaceState(null,'','/#dashboard');
+      const messages={'account-exists':'This email already has a password account. Log in with your password, then connect Google from your profile.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};
+      return authScreen(false,messages[code]||'Google sign-in could not be completed. Please try again.');
+    }
+    if(user?.onboardingRequired || location.hash==='#onboarding')return beginSetup();
+    if(location.hash.startsWith('#dashboard') || location.hash==='#profile')return dashboard();
+    if(location.hash==='#categories')return categoryPage();
+    if(location.hash==='#explore')return searchScreen();
+    await home();
+  }catch(error){toast(error.message)}
+};
+window.addEventListener('hashchange',()=>{closeModal();route()});
+(async()=>{let error;try{await refreshSession()}catch(e){error=e.message}await route();if(error)toast(error)})();

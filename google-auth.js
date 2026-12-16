@@ -125,7 +125,7 @@ async function installGoogleAuth(app, db, {
       if (['blocked', 'rejected'].includes(user.status)) return fail('inactive-account');
       user = await require('./account-access').approvePendingAccount(db, user);
       await createSession(req, res, user.id);
-      res.redirect('/#dashboard');
+      res.redirect(JSON.parse(user.details || '{}').onboardingRequired ? '/#onboarding' : '/#dashboard');
     } catch (error) {
       console.error('Google OAuth failed:', error.name); // Do not log codes or tokens.
       fail('failed');
