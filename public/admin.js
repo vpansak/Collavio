@@ -1,6 +1,6 @@
 // Google-only administrative workspace. All data endpoints enforce admin scope server-side.
 const customerRoute=route,customerDashboard=dashboard;
-let adminData=null,adminTimer=null,adminLastTab='',adminFilters={query:'',status:'',role:'',from:'',to:''};
+let adminUser=null,adminData=null,adminTimer=null,adminLastTab='',adminFilters={query:'',status:'',role:'',from:'',to:''};
 const adminLabels={'NEW REQUEST':'New','BRAND CONTACTED':'Contacted','IN PROGRESS':'In progress','COMPLETED':'Completed','CANCELLED':'Cancelled'};
 const adminDate=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
 const adminDay=value=>{if(!value)return '';const d=new Date(value);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -42,7 +42,7 @@ async function adminSettings(){
  const settings=await api('/admin/settings');
  $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Admin account</h2><p>${esc(settings.email)}</p><p class="tiny">Google sign-in · ${settings.approvedAccountCount} registered accounts</p><a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" class="text-button">Manage Google account security ↗</a><form id="admin-settings-form"><label for="admin-whatsapp">Inquiry WhatsApp number</label><input id="admin-whatsapp" type="tel" value="${esc(settings.whatsappNumber)}" required><p class="tiny">Include the country calling code. Saved inquiries open a WhatsApp draft to this number.</p><p class="error" id="admin-settings-error"></p><button class="btn" type="submit">Save number</button></form><button class="btn secondary" id="admin-logout">Log out</button></section>`;
  $('#admin-settings-form').onsubmit=async event=>{event.preventDefault();try{await api('/admin/settings',{method:'PATCH',body:JSON.stringify({whatsappNumber:$('#admin-whatsapp').value})});toast('WhatsApp number updated.')}catch(error){$('#admin-settings-error').textContent=error.message}};
- $('#admin-logout').onclick=async()=>{await api('/logout',{method:'POST'});user=null;clearInterval(adminTimer);adminLogin()};
+ $('#admin-logout').onclick=async()=>{await api('/admin/logout',{method:'POST'});adminUser=null;adminData=null;clearInterval(adminTimer);adminLogin()};
 }
 async function renderAdminContent(){
  const tab=adminTab();const content=$('#admin-content');if(!content||!adminData)return;
@@ -67,8 +67,8 @@ async function renderAdminContent(){
  }
 }
 async function adminFailure(error){
- try{await refreshSession()}catch{}
- if(!user?.adminAccess || ['blocked','rejected'].includes(user.status)){clearInterval(adminTimer);return adminLogin(user?.status==='blocked'||user?.status==='rejected'?'This admin account is not active.':'Admin not registered')}
+ try{adminUser=(await api('/admin/session')).user}catch{adminUser=null}
+ if(!adminUser || ['blocked','rejected'].includes(adminUser.status)){clearInterval(adminTimer);return adminLogin(adminUser?.status==='blocked'||adminUser?.status==='rejected'?'This admin account is not active.':'Admin not registered')}
  if($('#admin-page-error'))$('#admin-page-error').textContent=error.message;
 }
 async function loadAdminData(){adminData=await api('/admin/data');await renderAdminContent()}
@@ -77,25 +77,26 @@ async function adminWorkspace(){
  const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',settings:'Settings'};
  $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
  $('#admin-refresh').onclick=()=>loadAdminData().catch(adminFailure);
- $('#admin-back-site').onclick=async()=>{await api('/admin/exit',{method:'POST'});await refreshSession();clearInterval(adminTimer);document.body.classList.remove('admin-view');history.replaceState(null,'','/#');customerRoute()};
+ $('#admin-back-site').onclick=()=>location.assign('/');
  try{await loadAdminData()}catch(error){await adminFailure(error);return}
- adminTimer=setInterval(async()=>{if(document.hidden||!location.hash.startsWith('#admin')||$('#modal').textContent.trim()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;try{await loadAdminData()}catch(error){await adminFailure(error)}},30000);
+ adminTimer=setInterval(async()=>{if(document.hidden||location.pathname!=='/admin'||$('#modal').textContent.trim()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;try{await loadAdminData()}catch(error){await adminFailure(error)}},30000);
 }
 async function adminRoute(){
  clearInterval(adminTimer);closeModal();
  const code=location.hash.startsWith('#admin-error=')?location.hash.split('=')[1]:'';
- if(code){const messages={'not-registered':'Admin not registered','inactive-account':'This admin account is not active.','not-configured':'Google sign-in is temporarily unavailable.','cancelled':'Google sign-in was cancelled.'};history.replaceState(null,'','/#admin');return adminLogin(messages[code]||'Google sign-in could not be completed. Please try again.')}
- try{await refreshSession()}catch{}
- if(!user?.adminAccess)return adminLogin(user?(user.adminEligible?'Continue with Google to verify admin access.':'Admin not registered'):'');
- if(!location.hash.startsWith('#admin'))history.replaceState(null,'','/#admin');
+ if(location.pathname!=='/admin')history.replaceState(null,'','/admin'+location.hash);
+ if(code){const messages={'not-registered':'Admin not registered','inactive-account':'This admin account is not active.','not-configured':'Google sign-in is temporarily unavailable.','cancelled':'Google sign-in was cancelled.'};history.replaceState(null,'','/admin');return adminLogin(messages[code]||'Google sign-in could not be completed. Please try again.')}
+ try{adminUser=(await api('/admin/session')).user}catch{adminUser=null}
+ if(!adminUser)return adminLogin();
+ if(location.pathname!=='/admin')history.replaceState(null,'','/admin'+(location.hash.startsWith('#admin/')?location.hash:''));
  await adminWorkspace();
 }
 route=async function(){
  if(location.pathname==='/admin'||location.hash.startsWith('#admin'))return adminRoute();
  clearInterval(adminTimer);document.body.classList.remove('admin-view');return customerRoute();
 };
-dashboard=async function(){if(user?.adminAccess){await api('/admin/exit',{method:'POST'});await refreshSession()}if(user?.accountRole==='admin'||user?.role==='admin'||user?.role==='brand')return authScreen(false);return customerDashboard()};
-(async()=>{let error;try{await refreshSession()}catch(e){error=e.message}await route();if(error)toast(error)})();
+dashboard=async function(){if(user?.role==='brand'||user?.role==='admin')return authScreen(false);return customerDashboard()};
+(async()=>{let error;if(location.pathname!=='/admin'&&!location.hash.startsWith('#admin')){try{await refreshSession()}catch(e){error=e.message}}await route();if(error)toast(error)})();
 
 const leadFieldLabels={categoryDescription:'Category description',companyName:'Company / name',requirements:'What video do you need?',phone:'Calling number',whatsapp:'WhatsApp number',email:'Email',budget:'Budget (₹)',hasSocialMedia:'On social media',companySocials:'Company social media',website:'Company website',additionalDetails:'More details'};
 function leadDraftDetails(lead){return `<dl class="admin-details lead-draft-details">${Object.entries(leadFieldLabels).filter(([key])=>key!=='categoryDescription'||lead.categoryName?.toLowerCase()==='other'||lead.draft?.categoryDescription).map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(key==='companySocials'?(lead.draft?.companySocials||[]).map(link=>link.platform+': '+link.url).join('\n')||lead.draft?.companyInstagram||'Not provided':lead.draft?.[key]||'Not provided')}</dd></div>`).join('')}</dl>`}

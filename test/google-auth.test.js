@@ -66,5 +66,6 @@ test('Google OAuth enforces browser state, nonce, verified email and safe accoun
     s=await begin();claims={sub:'google-local',email:'local@example.com',email_verified:true,nonce:s.nonce};assert.equal((await finish(s)).headers.get('location'),'/#auth-error=account-exists');
     signedIn='local';s=await begin();claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#dashboard');assert.equal(db.prepare("SELECT user_id FROM oauth_identities WHERE subject='google-local'").get().user_id,'local');
     signedIn=null;db.prepare("UPDATE users SET status='blocked' WHERE id='local'").run();s=await begin();claims.nonce=s.nonce;assert.equal((await finish(s)).headers.get('location'),'/#auth-error=inactive-account');
+    signedIn='local';const independentAdmin=await get('/api/auth/google?role=admin');assert.equal(independentAdmin.status,302);assert.ok(independentAdmin.headers.get('location').startsWith('https://accounts.google.com/'));
   } finally {server.closeAllConnections();await new Promise(r=>server.close(r));db.close();for(const [k,v] of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v}}
 });

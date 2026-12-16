@@ -39,13 +39,13 @@ async function installGoogleAuth(app, db, {
   }));
   app.get('/api/auth/google', async (req, res) => {
     const settings = config();
-    if (!settings) return res.redirect(req.query.role==='admin'?'/#admin-error=not-configured':'/#auth-error=not-configured');
+    if (!settings) return res.redirect(req.query.role==='admin'?'/admin#admin-error=not-configured':'/#auth-error=not-configured');
     const role = req.query.role;
     if (!['creator', 'brand', 'admin'].includes(role)) return res.status(400).json({
       error: 'Choose creator or brand.'
     });
     if(role==='brand' && ['login','signup'].includes(req.query.intent))return res.status(400).json({error:'Businesses can send requirements without an account.'});
-    if (req.user && ['blocked', 'rejected'].includes(req.user.status)) return res.sendStatus(403);
+    if (role!=='admin' && req.user && ['blocked', 'rejected'].includes(req.user.status)) return res.sendStatus(403);
     const intent=role==='admin'?'':(['login','signup'].includes(req.query.intent)?req.query.intent:'');
     const state = crypto.randomBytes(32).toString('base64url');
     const browser = crypto.randomBytes(32).toString('base64url');
@@ -53,7 +53,7 @@ async function installGoogleAuth(app, db, {
     const nonce = crypto.randomBytes(32).toString('base64url');
     await db.prepare('DELETE FROM oauth_states WHERE expires < ?').run(Date.now());
     await db.prepare('INSERT INTO oauth_states VALUES(?,?,?,?,?,?,?)').run(hash(state), hash(browser), verifier, nonce, intent?intent+':'+role:role, role==='admin'||intent?null:req.user?.id || null, Date.now() + 600000);
-    res.cookie('google_oauth', browser, {
+    res.cookie(role==='admin'?'google_admin_oauth':'google_oauth', browser, {
       httpOnly: true,
       secure: settings.redirectUri.startsWith('https:'),
       sameSite: 'lax',
@@ -74,14 +74,12 @@ async function installGoogleAuth(app, db, {
     res.set('Cache-Control', 'no-store');
     const settings = config();
     let adminFlow=false;
-    const fail = code => res.redirect((adminFlow?'/#admin-error=':'/#auth-error=') + code);
-    const browser = req.cookies.google_oauth;
-    res.clearCookie('google_oauth', {
-      path: '/api/auth/google'
-    });
+    const fail = code => res.redirect((adminFlow?'/admin#admin-error=':'/#auth-error=') + code);
     if (!settings) return fail('not-configured');
     const state = typeof req.query.state === 'string' && (await db.prepare('SELECT * FROM oauth_states WHERE state_hash=?').get(hash(req.query.state)));
     adminFlow=state?.role==='admin';
+    const cookieName=adminFlow?'google_admin_oauth':'google_oauth',browser=req.cookies[cookieName];
+    res.clearCookie(cookieName,{path:'/api/auth/google'});
     if (!state || !browser || state.browser_hash !== hash(browser) || state.expires < Date.now()) return fail('invalid-state');
     await db.prepare('DELETE FROM oauth_states WHERE state_hash=?').run(state.state_hash);
     if (req.query.error) return fail('cancelled');
@@ -119,7 +117,7 @@ async function installGoogleAuth(app, db, {
           administrator=await db.prepare('SELECT * FROM users WHERE id=?').get(uid);
         }
         await createSession(req,res,administrator.id,{adminIdentity:{email,subject:identity.sub}});
-        return res.redirect('/#admin');
+        return res.redirect('/admin');
       }
       const existing=linked||await db.prepare('SELECT * FROM users WHERE lower(email)=?').get(email);
       if(intent==='signup' && existing && ['creator','brand'].includes(existing.role))return fail(existing.role==='creator'?'registered-creator':'registered-business');

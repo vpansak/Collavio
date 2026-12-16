@@ -68,17 +68,9 @@ async function createApp() {
     limit: 200
   }));
   app.use(async (req, res, next) => {
-    if (req.cookies.session) {
-      const s = await one('SELECT user_id FROM sessions WHERE token=? AND expires>?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'), Date.now());
-      if (s) {
-        const row = await one('SELECT id,name,email,role,status,details FROM users WHERE id=?', s.user_id);
-        if (row) {
-          const {details,...safe}=row;
-          const active=await require('./account-access').approvePendingAccount(db,{...safe,onboardingRequired:!!JSON.parse(details || '{}').onboardingRequired});
-          req.user=await require('./admin-access').scopedUser(db,active,crypto.createHash('sha256').update(req.cookies.session).digest('hex'),{demo});
-        }
-      }
-    }
+    const administrative=req.path==='/api/admin'||req.path.startsWith('/api/admin/');
+    const sessionUser=await require('./session-access').loadSessionUser(db,req.cookies,{administrative,demo});
+    if(sessionUser)req.user=await require('./account-access').approvePendingAccount(db,sessionUser);
     next();
   });
   const auth = roles => (req, res, next) => {
@@ -113,28 +105,17 @@ async function createApp() {
   require('./creator-links').installCreatorLinks(app, db, auth);
   const createSession = async (req, res, userId, options={}) => {
     await require('./account-access').approvePendingAccount(db, await one('SELECT id,status FROM users WHERE id=?', userId));
-    const token = crypto.randomBytes(32).toString('hex'),hash=crypto.createHash('sha256').update(token).digest('hex'),expires=Date.now()+604800000;
-    await db.transaction(async()=>{
-      if(req.cookies.session){const oldHash=crypto.createHash('sha256').update(req.cookies.session).digest('hex');await run('DELETE FROM sessions WHERE token=?',oldHash);await run('DELETE FROM platform_settings WHERE key=?',require('./admin-access').scopeKey(oldHash));}
-      await run('INSERT INTO sessions VALUES(?,?,?)',hash,userId,expires);
-      if(options.adminIdentity)await require('./admin-access').saveAdminScope(db,hash,userId,options.adminIdentity,expires);
-    });
-    res.cookie('session', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 604800000
-    });
+    await require('./session-access').issueSession(db,req,res,userId,{...options,secure:process.env.NODE_ENV==='production'});
   };
   await require('./google-auth').installGoogleAuth(app, db, {
     createSession
   });
-  app.post('/api/admin/exit',auth(['admin']),async(req,res)=>{
-    const hash=crypto.createHash('sha256').update(req.cookies.session).digest('hex');
-    await run('DELETE FROM platform_settings WHERE key=?',require('./admin-access').scopeKey(hash));res.json({ok:true});
-  });
+  app.get('/api/admin/session',(req,res)=>res.json({user:req.user?.adminAccess&&!['blocked','rejected'].includes(req.user.status)?req.user:null}));
+  const adminLogout=(req,res)=>require('./session-access').logoutSession(db,req,res,{administrative:true});
+  app.post('/api/admin/logout',adminLogout);
+  app.post('/api/admin/exit',adminLogout);
   app.get('/api/session', (req, res) => res.json({
-    user: req.user || null,
+    user: req.user?.role==='admin'?null:req.user || null,
     demo
   }));
   app.post('/api/login', rateLimit({
@@ -153,12 +134,7 @@ async function createApp() {
       ok: true
     });
   });
-  app.post('/api/logout', async (req, res) => {
-    if(req.cookies.session){const hash=crypto.createHash('sha256').update(req.cookies.session).digest('hex');await run('DELETE FROM sessions WHERE token=?',hash);await run('DELETE FROM platform_settings WHERE key=?',require('./admin-access').scopeKey(hash));}
-    res.clearCookie('session').json({
-      ok: true
-    });
-  });
+  app.post('/api/logout',(req,res)=>require('./session-access').logoutSession(db,req,res));
   app.get('/api/locations', (req, res) => {
     const { Country, State } = require('country-state-city');
     res.json(req.query.country ? State.getStatesOfCountry(String(req.query.country)).map(s => ({code:s.isoCode,name:s.name})) : Country.getAllCountries().map(c => ({code:c.isoCode,name:c.name})));
