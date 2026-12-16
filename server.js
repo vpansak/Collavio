@@ -307,7 +307,7 @@ async function createApp() {
       if(JSON.parse(details || '{}').onboardingRequired)continue;
       try { posts.push({...publicPost,image:require('./profile-photo').photoUrl(item.creator_id,details,item.image),embed:require('./post-links').videoEmbed(item.type,item.url)}); } catch {}
     }
-    res.json(posts.slice(0,100));
+    res.json(req.query.creator ? posts : posts.slice(0,100));
   });
   app.post('/api/posts', auth(['creator']), async (req, res) => {
     if(req.user.onboardingRequired)return res.status(400).json({error:'Complete your profile before posting.'});

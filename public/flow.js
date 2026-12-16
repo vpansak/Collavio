@@ -239,6 +239,7 @@ route = async function() {
       const messages={'account-exists':'Your account already exists. Continue with Google to log in.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};
       return authScreen(false,messages[code]||'Google sign-in could not be completed. Please try again.');
     }
+    if(location.hash.startsWith('#creator/'))return creatorPostsPage(decodeURIComponent(location.hash.slice(9)));
     if(location.hash.startsWith('#category/'))return publicCreatorPage('',decodeURIComponent(location.hash.slice(10)));
     if(location.hash==='#onboarding')return beginSetup();
     if(location.hash.startsWith('#dashboard') || location.hash==='#profile')return dashboard();
@@ -248,3 +249,10 @@ route = async function() {
   }catch(error){toast(error.message)}
 };
 window.addEventListener('hashchange',()=>{closeModal();route()});
+
+// Public creator profiles show their published posts without ratings or reviews.
+profile = function(uid){location.hash='creator/'+encodeURIComponent(uid)};
+async function creatorPostsPage(uid){
+  const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(uid)),api('/posts?creator='+encodeURIComponent(uid))]);
+  $('#app').innerHTML=header()+`<main class="social-feed creator-posts-page"><div class="profile-summary">${creator.image?`<img class="profile-photo" src="${photo(creator.image,150)}" alt="">`:`<span class="profile-initial" aria-hidden="true">${esc(creator.name.charAt(0))}</span>`}<div><h1>${esc(creator.name)}</h1><p>@${esc(creator.handle)}</p></div></div><h2>Posts</h2><div id="creator-posts">${posts.length?posts.map(feedPost).join(''):'<p class="empty">No posts yet.</p>'}</div></main>`+footer();
+}
