@@ -68,7 +68,7 @@ home = async function() {
     $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value;loadCreators()};
     return loadCreators();
   }
-  $('#app').innerHTML=header()+`<main class="social-feed"><div class="feed-heading"><h1>Your creator feed</h1>${user?.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':''}</div><div id="social-posts" aria-live="polite"><p>Loading posts…</p></div></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="social-feed"><div class="feed-heading"><h1>Your creator feed</h1>${user?.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':''}</div><div class="crew-local"><strong lang="bho">आपन हुनर, आपन पहचान।</strong><span>Gorakhpur roots. A stage for every creator.</span></div><div id="social-posts" aria-live="polite"><p>Loading posts…</p></div></main>`+footer();
   try {
     const posts=await api('/posts');
     $('#social-posts').innerHTML=posts.length?posts.map(feedPost).join(''):'<div class="empty"><b>The next story starts here.</b>Approved creators can share Instagram, YouTube, Facebook and Google Drive videos.<br><button class="btn" onclick="accountEntry()">Create your ID</button></div>';
