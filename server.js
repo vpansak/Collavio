@@ -278,7 +278,7 @@ async function createApp() {
   app.get('/api/payments/:id/invoice', auth(), async (req, res) => {
     const p = await one('SELECT p.*,r.brand_id FROM payments p JOIN collaboration_requests r ON r.id=p.request_id WHERE p.id=?', req.params.id);
     if (!p || req.user.role !== 'admin' && p.brand_id !== req.user.id) return res.sendStatus(403);
-    res.type('text/plain').send(`COLLAVIO — INVOICE\n${p.id}\nRequest: ${p.request_id}\nAmount: INR ${p.amount}\nStatus: ${p.status}\nPayment provider not configured. This invoice does not confirm payment.`);
+    res.type('text/plain').send(`CREW MELA — INVOICE\n${p.id}\nRequest: ${p.request_id}\nAmount: INR ${p.amount}\nStatus: ${p.status}\nPayment provider not configured. This invoice does not confirm payment.`);
   });
   app.patch('/api/profile', auth(), async (req, res) => {
     const b = req.body;
@@ -387,7 +387,7 @@ async function createApp() {
       error: 'Something went wrong. Please try again.'
     });
   });
-  if (!process.env.VERCEL) app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Collavio running'));
+  if (!process.env.VERCEL) app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Crew Mela running'));
   return app;
 }
 let ready;
@@ -403,7 +403,7 @@ module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Retry-After', '60');
-    res.end(JSON.stringify({error:'Collavio is temporarily unavailable. Please try again shortly.',code:'SERVICE_UNAVAILABLE'}));
+    res.end(JSON.stringify({error:'Crew Mela is temporarily unavailable. Please try again shortly.',code:'SERVICE_UNAVAILABLE'}));
   }
 };
 if (!process.env.VERCEL) {

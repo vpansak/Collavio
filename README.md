@@ -1,4 +1,4 @@
-# Collavio
+# Crew Mela
 
 ## Creator feed and WhatsApp application flow
 
@@ -6,7 +6,7 @@ Home now shows a feed of linked videos. Profile offers Create ID as Creator, Cre
 
 After saving the account, Continue signs the creator in with pending status and opens the admin WhatsApp chat with a prefilled application message. The user must press Send in WhatsApp. Passwords are excluded from the message and saved details. The form explains which personal details will be included. The application number is the account ID and remains available to the admin in Creator Approvals. This flow does not automatically verify contact ownership.
 
-Only approved creators can publish. Profile → Post provides Instagram, YouTube, Facebook and Google Drive options followed by a video URL. Supported links appear on the profile and home feed using provider embeds; video files are not copied to Collavio. Embedding depends on public sharing, provider settings, cookies and region restrictions. Original provider controls and outbound links remain available. Existing portfolio data is reused, so this change does not require a new database migration.
+Only approved creators can publish. Profile → Post provides Instagram, YouTube, Facebook and Google Drive options followed by a video URL. Supported links appear on the profile and home feed using provider embeds; video files are not copied to Crew Mela. Embedding depends on public sharing, provider settings, cookies and region restrictions. Original provider controls and outbound links remain available. Existing portfolio data is reused, so this change does not require a new database migration.
 
 The original Neon schema migration and Vercel environment setup must still be completed for live signup and posts to work. The frontend remains visible when the API is unavailable, but cannot save applications without the database.
 

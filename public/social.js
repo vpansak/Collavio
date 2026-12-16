@@ -5,6 +5,7 @@ const marketplaceDashboard = dashboard;
 const marketplaceProfile = profile;
 let countries = [];
 let creatorSignupStep = 0;
+for(const name of ['Club','Music','Sports','Art','Automobile','Real Estate','Health','Pets','Parenting','Finance','Books','Local Business']) if(!allCategories.includes(name)) allCategories.push(name);
 
 function locationSelect(name, label, values, required = true) {
   return `<div><label for="f-${name}">${label}${required?' *':''}</label><select id="f-${name}" name="${name}" ${required?'required':''}><option value="">Select ${label.toLowerCase()}</option>${values.map(v=>`<option value="${esc(v.code)}" ${registration[name]===v.code?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>`;
@@ -22,9 +23,9 @@ register = async function(role) {
 async function creatorSignup() {
   const states = registration.country ? await api('/locations?country='+encodeURIComponent(registration.country)) : [];
   const fields = creatorSignupStep === 0
-    ? field('name','Full name','text',true)+field('instagramUrl','Instagram profile URL','url',true)+field('whatsapp','WhatsApp number (with country code)','tel',true)+field('phone','Phone number (with country code)','tel',true)+field('email','Email ID','email',true)+locationSelect('country','Country',countries)+locationSelect('state','State / region',states,states.length>0)+field('city','City — type your city','text',true)+field('dob','Date of birth','date',true)
+    ? field('name','Full name','text',true)+field('instagramUrl','Instagram profile URL','url',true)+field('whatsapp','WhatsApp number','tel',true)+field('phone','Phone number','tel',true)+field('email','Email ID','email',true)+locationSelect('country','Country',countries)+locationSelect('state','State / region',states,states.length>0)+field('city','City — type your city','text',true)+field('dob','Date of birth','date',true)
     : field('password','Password (at least 10 characters)','password',true)+field('confirmPassword','Confirm password','password',true);
-  modal(`<div class="eyebrow">CREATE ID AS CREATOR · ${creatorSignupStep+1} / 2</div><h2>${creatorSignupStep?'Secure your account':'Join Collavio'}</h2><form id="creator-signup"><div class="signup-fields">${fields}</div>${creatorSignupStep?'<label class="check"><input type="checkbox" name="terms" required> I accept the terms and privacy policy.</label><p class="tiny">Continue saves your account and opens WhatsApp to the Collavio admin with your application and the details you entered, including date of birth. Your password is never included. Review the message and press Send in WhatsApp. Your ID stays under review until approved.</p>':''}<p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creatorSignupStep?'<button type="button" class="btn secondary" id="signup-back">Back</button>':''}<button class="btn" type="submit">Continue</button></div></form>`,true);
+  modal(`<div class="eyebrow">CREATE ID AS CREATOR · ${creatorSignupStep+1} / 2</div><h2>${creatorSignupStep?'Secure your account':'Join Crew Mela'}</h2><form id="creator-signup"><div class="signup-fields">${fields}</div>${creatorSignupStep?'<label class="check"><input type="checkbox" name="terms" required> I accept the terms and privacy policy.</label><p class="tiny">Continue saves your account and opens WhatsApp to the Crew Mela admin with your application and the details you entered, including date of birth. Your password is never included. Review the message and press Send in WhatsApp. Your ID stays under review until approved.</p>':''}<p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creatorSignupStep?'<button type="button" class="btn secondary" id="signup-back">Back</button>':''}<button class="btn" type="submit">Continue</button></div></form>`,true);
   if ($('#f-dob')) $('#f-dob').max = new Date().toISOString().slice(0,10);
   if ($('#f-country')) $('#f-country').onchange = async () => {
     Object.assign(registration,Object.fromEntries(new FormData($('#creator-signup'))));
@@ -52,7 +53,7 @@ async function creatorSignup() {
 }
 
 function accountEntry() {
-  modal('<h2>Your Collavio profile</h2><p>Create an ID or sign in to your existing account.</p><div class="account-options"><button class="btn" onclick="register(\'creator\')">Create ID as Creator</button><button class="btn secondary" onclick="register(\'brand\')">Create ID as Brand</button><button class="btn secondary" onclick="login()">Log in</button></div>');
+  modal('<h2>Your Crew Mela profile</h2><p>Create an ID or sign in to your existing account.</p><div class="account-options"><button class="btn" onclick="register(\'creator\')">Create ID as Creator</button><button class="btn secondary" onclick="register(\'brand\')">Create ID as Brand</button><button class="btn secondary" onclick="login()">Log in</button></div>');
 }
 
 bottom = function() { return `<nav class="bottom-nav" aria-label="Main navigation"><button onclick="location.hash=''" class="${!location.hash?'active':''}"><span>⌂</span>Home</button><button onclick="location.hash='explore'"><span>⌕</span>Search</button><button onclick="location.hash='categories'"><span>▦</span>Category</button><button onclick="${user?"location.hash='dashboard'":"accountEntry()"}"><span>♙</span>Profile</button></nav>`; };
@@ -62,7 +63,11 @@ function feedPost(post) {
 }
 
 home = async function() {
-  if(location.hash === '#explore') return marketplaceHome();
+  if(location.hash === '#explore') {
+    $('#app').innerHTML=header()+`<main class="social-feed"><h1>Search creators</h1><form class="searchbar" id="search-form"><div class="search-input"><input id="search" aria-label="Search creators" placeholder="Search name, username, city or content" value="${esc(query)}"></div><button class="btn" type="submit">Search</button></form><p id="results" aria-live="polite"></p><div id="feed" class="grid"></div></main>`+footer();
+    $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value;loadCreators()};
+    return loadCreators();
+  }
   $('#app').innerHTML=header()+`<main class="social-feed"><div class="feed-heading"><h1>Your creator feed</h1>${user?.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':''}</div><div id="social-posts" aria-live="polite"><p>Loading posts…</p></div></main>`+footer();
   try {
     const posts=await api('/posts');
@@ -70,10 +75,22 @@ home = async function() {
   } catch(error) { $('#social-posts').innerHTML=`<div class="notice">${esc(error.message)} <button onclick="home()">Try again</button></div>`; }
 };
 
+categoryPage = function() {
+  $('#app').innerHTML=header()+`<main class="social-feed"><h1>Find your category</h1><p>Discover creators by the content they make.</p><label for="category-search">Search categories</label><input id="category-search" type="search" placeholder="Cafe, restaurant, hotel, gaming…"><div class="more-categories" id="category-results"></div></main>`+footer();
+  const draw=()=>{
+    const term=$('#category-search').value.trim().toLowerCase();
+    const matches=allCategories.filter(name=>name.toLowerCase().includes(term));
+    $('#category-results').innerHTML=matches.length?matches.map(name=>`<button class="category-tile" data-category="${esc(name)}"><h3>${esc(name)}</h3><span class="tiny">Explore creators →</span></button>`).join(''):'<p>No matching categories. Try another word.</p>';
+    $('#category-results').querySelectorAll('button').forEach(button=>button.onclick=()=>{category=button.dataset.category;query='';location.hash='explore'});
+  };
+  $('#category-search').oninput=draw;
+  draw();
+};
+
 function openPost() {
   if(!user) return accountEntry();
   if(user.role!=='creator') return toast('Only creators can publish posts.');
-  if(user.status!=='approved') return modal('<h2>Your ID is under review</h2><p>You can post after the Collavio admin approves your account.</p>');
+  if(user.status!=='approved') return modal('<h2>Your ID is under review</h2><p>You can post after the Crew Mela admin approves your account.</p>');
   modal(`<h2>Create a post</h2><form id="new-post"><label for="post-platform">Platform</label><select id="post-platform" name="platform">${['Instagram','YouTube','Facebook','Google Drive'].map(p=>`<option>${p}</option>`).join('')}</select><label for="post-url">Video link</label><input id="post-url" name="url" type="url" required placeholder="https://"><p class="tiny">Use your own or authorized content. The video must allow embedding; Google Drive sharing must allow viewers to access it. Provider controls may open the original service.</p><p class="error" id="form-error" role="alert"></p><button class="btn" type="submit">Post</button></form>`);
   $('#new-post').onsubmit=async event=>{
     event.preventDefault();
