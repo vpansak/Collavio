@@ -133,7 +133,7 @@ home = async function() {
   await priorHome();
   $('.crew-local')?.remove();
   const heading=$('.feed-heading');if(heading)heading.innerHTML=`<h1>Feed</h1>${user?.role==='creator'?'<button class="icon-button" aria-label="Create post" onclick="openPost()">＋</button>':''}`;
-  const empty=$('#social-posts .empty');if(empty)empty.innerHTML='<b>No posts yet.</b>Creator posts will appear here.';
+  const empty=$('#social-posts .empty');if(empty)empty.innerHTML=`<span class="empty-feed-symbol" aria-hidden="true">▤</span><b>Your feed starts here</b><p>Discover creators and the stories they share.</p>${user?.role==='creator'?'<button class="btn" onclick="openPost()">Share your first video</button>':'<a class="btn secondary" href="#explore">Explore creators</a>'}`;
 };
 card = function(creator) {
   return `<article class="creator-result"><button class="creator-result-main" onclick="profile('${esc(creator.id)}')">${creator.image?`<img class="avatar" src="${photo(creator.image,100)}" alt="">`:`<span class="avatar avatar-initial" aria-hidden="true">${esc(creator.name.charAt(0).toUpperCase())}</span>`}<span><h3>${esc(creator.name)}</h3><small>@${esc(creator.handle)}</small><small>${esc([creator.city,creator.category].filter(Boolean).join(' · '))}</small></span></button><button class="btn secondary" onclick="collaborate('${esc(creator.id)}')">Contact</button></article>`;
@@ -160,6 +160,7 @@ async function searchScreen() {
 }
 
 route = async function() {
+  feedVideoObserver?.disconnect();
   document.querySelectorAll('video.native-video').forEach(video=>video.pause());
   try {
     if(location.hash.startsWith('#auth-error=')){

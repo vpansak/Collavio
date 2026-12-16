@@ -59,7 +59,7 @@ function accountEntry() {
 bottom = function() { return `<nav class="bottom-nav" aria-label="Main navigation"><button onclick="location.hash=''" class="${!location.hash?'active':''}"><span>⌂</span>Home</button><button onclick="location.hash='explore'"><span>⌕</span>Search</button><button onclick="location.hash='categories'"><span>▦</span>Category</button><button onclick="${user?"location.hash='dashboard'":"accountEntry()"}"><span>♙</span>Profile</button></nav>`; };
 
 function feedPost(post) {
-  return `<article class="social-post"><div class="post-author">${post.image?`<img class="avatar" src="${photo(post.image,100)}" alt="">`:`<span class="avatar avatar-initial" aria-hidden="true">${esc(post.name.charAt(0).toUpperCase())}</span>`}<button onclick="profile('${esc(post.creator_id)}')"><strong>${esc(post.name)}</strong><small>@${esc(post.handle)}</small></button>${post.type==='Direct video'?'':`<span class="niche">${esc(post.type)}</span>`}</div>${post.type==='Direct video'?`<video class="post-video native-video" src="${esc(post.embed)}" playsinline preload="metadata" loop tabindex="0" role="button" aria-label="Play video" onclick="toggleFeedVideo(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFeedVideo(this)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"></video><p class="video-error" hidden>This video could not be played. Use a public MP4 or WebM video link.</p>`:`<iframe class="post-video" src="${esc(post.embed)}" title="${esc(post.name)} — ${esc(post.type)} video" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}<div class="post-actions"><button onclick="profile('${esc(post.creator_id)}')">★ ${post.rating?Number(post.rating).toFixed(1):'Ratings'}</button><button class="btn" onclick="collaborate('${esc(post.creator_id)}')">Contact</button></div></article>`;
+  return `<article class="social-post" data-platform="${esc(post.type)}"><div class="post-author">${post.image?`<img class="avatar" src="${photo(post.image,100)}" alt="">`:`<span class="avatar avatar-initial" aria-hidden="true">${esc(post.name.charAt(0).toUpperCase())}</span>`}<button onclick="profile('${esc(post.creator_id)}')"><strong>${esc(post.name)}</strong><small>@${esc(post.handle)}</small></button>${post.type==='Direct video'?'':`<span class="niche">${esc(post.type)}</span>`}</div>${post.type==='Direct video'?`<video class="post-video native-video" src="${esc(post.embed)}" playsinline preload="metadata" loop onloadedmetadata="prepareFeedVideo(this)" onpause="this.setAttribute('aria-label','Play video')" tabindex="0" role="button" aria-label="Play video" onclick="toggleFeedVideo(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFeedVideo(this)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"></video><p class="video-error" hidden>This video could not be played. Use a public MP4 or WebM video link.</p>`:`<iframe class="post-video" src="${esc(post.embed)}" title="${esc(post.name)} — ${esc(post.type)} video" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}<div class="post-actions"><button onclick="profile('${esc(post.creator_id)}')">★ ${post.rating?Number(post.rating).toFixed(1):'Ratings'}</button><button class="btn" onclick="collaborate('${esc(post.creator_id)}')">Contact</button></div></article>`;
 }
 
 home = async function() {
@@ -68,11 +68,11 @@ home = async function() {
     $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value;loadCreators()};
     return loadCreators();
   }
-  $('#app').innerHTML=header()+`<main class="social-feed"><div class="feed-heading"><h1>Your creator feed</h1>${user?.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':''}</div><div class="crew-local"><strong>Your talent. Your spotlight.</strong><span>Connect with creators. Build with brands.</span></div><div id="social-posts" aria-live="polite"><p>Loading posts…</p></div></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="social-feed home-feed"><div class="feed-heading"><h1>Feed</h1>${user?.role==='creator'?'<button class="btn" onclick="openPost()">＋ Post</button>':''}</div><div class="crew-local"><strong>Your talent. Your spotlight.</strong><span>Connect with creators. Build with brands.</span></div><div id="social-posts" aria-live="polite" aria-busy="true"><div class="feed-skeleton" role="status"><span class="sr-only">Loading videos</span><div class="skeleton-author"></div><div class="skeleton-video"></div></div></div></main>`+footer();
   try {
     const posts=await api('/posts');
     $('#social-posts').innerHTML=posts.length?posts.map(feedPost).join(''):'<div class="empty"><b>The next story starts here.</b>Approved creators can share Instagram, YouTube, Facebook and Google Drive videos.<br><button class="btn" onclick="accountEntry()">Create your ID</button></div>';
-  } catch(error) { $('#social-posts').innerHTML=`<div class="notice">${esc(error.message)} <button onclick="home()">Try again</button></div>`; }
+  } catch(error) { $('#social-posts').innerHTML=`<div class="notice">${esc(error.message)} <button onclick="home()">Try again</button></div>`; } finally { $('#social-posts')?.setAttribute('aria-busy','false'); }
 };
 
 categoryPage = function() {
@@ -87,6 +87,18 @@ categoryPage = function() {
   draw();
 };
 
+let feedVideoObserver;
+function prepareFeedVideo(video) {
+  if(video.videoWidth && video.videoHeight)video.style.aspectRatio=`${video.videoWidth} / ${video.videoHeight}`;
+  if(!('IntersectionObserver' in window))return;
+  feedVideoObserver ||= new IntersectionObserver(entries=>entries.forEach(entry=>{
+    if(entry.intersectionRatio<0.35)entry.target.pause();
+  }),{threshold:[0,0.35]});
+  feedVideoObserver.observe(video);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)document.querySelectorAll('video.native-video').forEach(video=>video.pause());
+});
 async function toggleFeedVideo(video) {
   if(!video.paused){video.pause();video.setAttribute('aria-label','Play video');return}
   document.querySelectorAll('video.native-video').forEach(other=>{if(other!==video){other.pause();other.setAttribute('aria-label','Play video')}});
