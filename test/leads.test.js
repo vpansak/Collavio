@@ -16,7 +16,7 @@ test('creator activity records source, consented drafts and submitted conversion
  assert.equal((await call(path,{event:'form_start',visitToken:'bad'})).status,400);
  await call(path,{event:'draft',visitToken,consent:false});assert.equal((await lead()).draft,null);
  const submitted=await call(`/public-creators/${handle}/inquiries`,{requirements:'A product video',phone:'9876543210',whatsapp:'9123456789',email:'submitted@example.com',budget:1000,visitToken,source:'feed'});assert.equal(submitted.status,201);
- row=await lead();assert.equal(row.stage,'Submitted');assert.equal(row.submittedReference,submitted.data.reference);
+ row=await lead();assert.equal(row.stage,'Submitted');assert.equal(row.submittedReference,submitted.data.reference);assert.equal(row.draft.email,'submitted@example.com');assert.equal(row.draft.phone,'9876543210');
  const data=(await call('/admin/data',undefined,admin.cookie)).data;assert.equal(data.inquiries.find(i=>i.id===submitted.data.reference).source,'Search');
  for(const source of ['bio','feed','category']){const made=await call(path,{event:'page_open',source});assert.equal(made.status,201)}
 });
