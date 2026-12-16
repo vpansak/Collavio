@@ -224,6 +224,7 @@ async function publicCreatorPage(handle,categoryName='') {
 route = async function() {
   document.body.classList.remove('public-creator-view');
   feedVideoObserver?.disconnect();
+  creatorGridObserver?.disconnect();
   document.querySelectorAll('video.native-video').forEach(video=>video.pause());
   try {
     const publicMatch=location.pathname.match(/^\/([a-z0-9._]{1,30})\/?$/i);
@@ -251,13 +252,14 @@ window.addEventListener('hashchange',()=>{closeModal();route()});
 
 // Public creator profiles show compact post previews without ratings or reviews.
 profile = function(uid){location.hash='creator/'+encodeURIComponent(uid)};
-let creatorProfilePosts=[];
+let creatorProfilePosts=[],creatorGridObserver;
 function openCreatorPost(index){
  const post=creatorProfilePosts[index];if(!post)return;
  modal(`<div class="creator-post-view">${feedPost(post)}</div>`,true);
 }
 function creatorPostTile(post,index){
- const preview=post.type==='Direct video'?`<video src="${esc(post.embed)}" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>`:`<iframe src="${esc(post.embed)}" title="Post preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ let thumbnail='';if(post.type==='YouTube'){try{const id=new URL(post.embed).pathname.split('/').pop();if(/^[A-Za-z0-9_-]{11}$/.test(id))thumbnail='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}catch{}}
+ const preview=thumbnail?`<img src="${esc(thumbnail)}" alt="" loading="lazy">`:post.type==='Direct video'?`<video src="${esc(post.embed)}" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>`:`<iframe src="${esc(post.embed)}" title="Post preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
  return `<div class="creator-post-tile">${preview}<button type="button" onclick="openCreatorPost(${index})" aria-label="Open post ${index+1} by ${esc(post.name)}"><span aria-hidden="true">▷</span></button></div>`;
 }
 async function creatorPostsPage(uid){
@@ -266,4 +268,6 @@ async function creatorPostsPage(uid){
  let instagramUrl='';try{const url=new URL(creator.instagramUrl);if(url.protocol==='https:'&&['www.instagram.com','instagram.com'].includes(url.hostname))instagramUrl=url.href}catch{}
  $('#app').innerHTML=header()+`<main class="social-feed creator-posts-page"><div class="profile-summary">${creator.image?`<img class="profile-photo" src="${photo(creator.image,150)}" alt="">`:`<span class="profile-initial" aria-hidden="true">${esc(creator.name.charAt(0))}</span>`}<div class="creator-public-details"><div class="creator-name-row"><h1>${esc(creator.name)}</h1><button class="btn" id="creator-connect">Connect</button></div><p>@${esc(creator.handle)}</p>${instagramUrl?`<div class="creator-instagram"><a href="${esc(instagramUrl)}" target="_blank" rel="noopener noreferrer">${esc(instagramUrl)}</a><a class="btn secondary" href="${esc(instagramUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a></div>`:''}</div></div><h2>Posts</h2><div id="creator-posts" class="creator-post-grid">${posts.length?posts.map(creatorPostTile).join(''):'<p class="empty">No posts yet.</p>'}</div></main>`+footer();
  $('#creator-connect').onclick=()=>collaborate(uid);
+ creatorGridObserver=new ResizeObserver(entries=>entries.forEach(({target,contentRect})=>target.style.setProperty('--preview-scale',contentRect.width/320)));
+ document.querySelectorAll('.creator-post-tile').forEach(tile=>creatorGridObserver.observe(tile));
 }
