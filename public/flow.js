@@ -42,14 +42,14 @@ register = function(role){closeModal();authScreen(true);const option=document.qu
 
 function setupField(name,label,type='text',required=false) {
   const value=setupValues[name] ?? '';
-  return `<div><label for="setup-${name}">${label}${required?' *':''}</label><input id="setup-${name}" name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${name==='email'?'readonly autocomplete="email"':''} ${type==='number'?'min="0" step="1"':''} ${name==='age'?'max="120"':''}></div>`;
+  return `<div><label for="setup-${name}">${label}${required?' *':''}</label><input id="setup-${name}" name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${name==='email'?'placeholder="xyz@example.com" autocomplete="off"':''} ${type==='number'?'min="0" step="1"':''} ${name==='age'?'max="120"':''}></div>`;
 }
 function setupSelect(name,label,values,required=true) {
   return `<div><label for="setup-${name}">${label}${required?' *':''}</label><select id="setup-${name}" name="${name}" ${required?'required':''}><option value="">Select ${label.toLowerCase()}</option>${values.map(v=>`<option value="${esc(v.code)}" ${setupValues[name]===v.code?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>`;
 }
 async function beginSetup(edit = false) {
   if(!user)return authScreen();
-  try {setupValues=await api('/onboarding');setupStep=0;await setupScreen(edit)}catch(error){toast(error.message)}
+  try {setupValues=await api('/onboarding');setupValues.email='';setupStep=0;await setupScreen(edit)}catch(error){toast(error.message)}
 }
 async function setupScreen(edit = false) {
   const creator=user.role==='creator';
@@ -62,7 +62,7 @@ async function setupScreen(edit = false) {
   }else{
     fields=setupField('name',creator?'Full name':'Brand name','text',true)+(creator?setupField('instagramUrl','Instagram profile URL','url',true):'')+(creator?setupField('whatsapp','WhatsApp number','tel',true)+setupField('phone','Contact number','tel',true):setupField('phone','Brand contact number','tel',true)+setupField('whatsapp','WhatsApp number','tel',true))+setupField('email','Email','email',true)+(creator?setupField('age','Age','number',true):setupField('website','Brand website (optional)','url')+setupSelect('businessCategory','Brand category',allCategories.map(name=>({code:name,name}))))+locationFields;
   }
-  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Your account email is already filled in.'}</p><form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Continue to post':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
+  $('#app').innerHTML=header()+`<main class="account-page setup-page"><section class="account-card"><div class="profile-title"><span class="eyebrow">${creator?'CREATOR':'BRAND'} PROFILE${creator?` · ${setupStep+1} / 2`:''}</span><button class="icon-button" aria-label="Settings" onclick="openSettings()">⚙</button></div><h1>${setupStep?'Your social presence':'Make it yours'}</h1><p>${setupStep?'These details are optional. Leave any of them blank.':'Add your profile details.'}</p><form id="setup-form"><div class="setup-fields">${fields}</div><p class="error" id="form-error" role="alert"></p><div class="form-bottom">${creator && setupStep?'<button class="btn secondary" type="button" id="setup-back">Back</button>':''}<button class="btn" type="submit">${creator&&setupStep?'Continue to post':creator?'Continue':'Continue to browse'}</button></div></form></section></main>`+footer();
   if($('#setup-country'))$('#setup-country').onchange=async()=>{
     Object.assign(setupValues,Object.fromEntries(new FormData($('#setup-form'))));setupValues.state='';
     try { await setupScreen(edit);$('#setup-state')?.focus() } catch(error){$('#form-error').textContent=error.message}
