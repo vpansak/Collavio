@@ -363,8 +363,23 @@ async function createApp() {
   if (!process.env.VERCEL) app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Collavio running'));
   return app;
 }
-const ready = createApp();
+let ready;
 module.exports = async (req, res) => {
-  const app = await ready;
-  return app(req, res);
+  try {
+    ready ||= createApp();
+    const app = await ready;
+    return app(req, res);
+  } catch (error) {
+    // Return JSON even when initialization fails, instead of an unhandled rejection.
+    console.error('Application initialization failed:', error.name);
+    res.statusCode = 503;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Retry-After', '60');
+    res.end(JSON.stringify({error:'Collavio is temporarily unavailable. Please try again shortly.',code:'SERVICE_UNAVAILABLE'}));
+  }
 };
+if (!process.env.VERCEL) {
+  ready = createApp();
+  ready.catch(error => {console.error('Application startup failed:', error.message);process.exitCode=1});
+}
