@@ -45,7 +45,7 @@ This is a functional development foundation, not a completed production deployme
 - Branding/logo uploads in registration, full creator verification/feature controls, business profile editing beyond the current basic fields, and a comprehensive campaign/deliverable model.
 - Legal review of terms/privacy, operational monitoring, backups, antivirus scanning for uploads, malware handling and production security review.
 
-To disable demo seeding, set `DEMO_MODE=false`. In production, demo seeding is disabled automatically. Use a fresh database and set `NODE_ENV=production`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` (at least 12 characters) to provision the first administrator. Serve over HTTPS for secure cookies. Never deploy with seeded demo accounts.
+To disable demo seeding, set `DEMO_MODE=false`. In production, demo seeding is disabled automatically. Use a fresh database and set `NODE_ENV=production`. Production admin access uses the registered Google accounts described below; a stored admin role or password alone does not grant administrative access. Serve over HTTPS for secure cookies. Never deploy with seeded demo accounts.
 
 ## Validation
 `npm test` runs API privacy and authorization checks against a running local server. `node test/browser.cjs` exercises brand login, campaign submission, and the mobile layout using installed Chromium and Playwright. Browser checks create a demo campaign.
@@ -58,7 +58,7 @@ The app selects PostgreSQL when `DATABASE_URL` is set. Use Neon’s pooled URL f
 
 Run `npm run migrate` explicitly against an empty development branch first; migrations are versioned under `migrations/` and tracked in `schema_migrations`. The migration command uses a direct connection, advisory lock, and transaction. It creates schema only and does not copy existing SQLite data. Preserve the local database until any separate data transfer has been reviewed.
 
-Vercel configuration is in `vercel.json`. Configure `DATABASE_URL`, `NODE_ENV=production`, `DEMO_MODE=false`, and the first administrator credentials as documented above before deploying. Google credentials remain optional until configured. Local uploads are disabled on Vercel until persistent media storage is configured; external portfolio links continue to work. This avoids returning success for uploads that would disappear.
+Vercel configuration is in `vercel.json`. Configure `DATABASE_URL`, `NODE_ENV=production`, `DEMO_MODE=false`, before deploying. Google credentials remain optional until configured. Local uploads are disabled on Vercel until persistent media storage is configured; external portfolio links continue to work. This avoids returning success for uploads that would disappear.
 
 PostgreSQL application queries are asynchronous, parameterized, and pooled. OAuth account creation uses a pinned connection and transaction. Schema compatibility is checked against PostgreSQL via PGlite; live Neon validation and deployment are still required.
 
@@ -79,4 +79,15 @@ Creators have a copy/share section on their profile with an origin-relative `/<u
 
 Submit first stores an inquiry against the canonical creator ID and handle snapshot, then opens the configured admin WhatsApp chat with a complete prefilled draft. The visitor must press Send in WhatsApp. Success includes an Open WhatsApp fallback link; storage does not depend on the visitor sending the draft. No WhatsApp API or automatic message delivery is used.
 
-Guest inquiries reuse collaboration_requests with a null brand_id and structured details, including contact fields and creator attribution. Existing user accounts are not created for guests. The admin-only GET /api/admin/inquiries endpoint is ready for a future portal; no new admin interface or schema migration is needed. Public pages never return inquiry contact data. The POST endpoint has validation and a per-IP request limit.
+Guest inquiries reuse collaboration_requests with a null brand_id and structured details, including contact fields and creator attribution. Existing user accounts are not created for guests. The admin-only GET /api/admin/inquiries endpoint and the dashboard expose saved submissions to authorized administrators; no schema migration is needed. Public pages never return inquiry contact data. The POST endpoint has validation and a per-IP request limit.
+
+
+## Administrative workspace and leads
+
+Open `/#admin` or `/admin` and Continue with Google. Only the three owner-designated verified Google email addresses are admitted. Their normalized hashes are held server-side in `admin-access.js`; public assets do not contain the allowlist. Other accounts see “Admin not registered.” Existing creator/brand roles remain unchanged: admin access is a separate expiring session scope checked on every request. Logging out or exiting admin removes this scope. Demo password admin access is development-only and disabled on Vercel/production.
+
+Overview shows real counts; Inquiries contains submitted requirements, private contact details and status controls; Users shows account details and inquiry counts; Reports provides date filters and CSV export; Settings controls the inquiry WhatsApp destination and logout. Advancing an existing authenticated campaign still requires confirmed gateway payment. Public contact inquiries do not use that payment workflow.
+
+Leads is separate from submitted inquiries. Creator visits record Bio, Feed, Category or Search, creator attribution and a bounded set of activity counters. Bio includes direct/shared-link visits and is an attribution label, not proof of the referring app. Visit counts do not identify unique people. Internal Contact opens the same guest-friendly creator form with its entry source. No login fields, passwords, arbitrary click coordinates or typed values are tracked. Unsubmitted form details are saved only after the visitor checks the visible draft follow-up consent; unchecking erases the draft. Submission is saved first, marks the corresponding visit submitted and removes it from the unsubmitted Leads list. Submitted records remain in Inquiries. Analytics never prevents a legitimate inquiry submission.
+
+Activity and optional drafts use namespaced platform settings records, with anonymous write-only visit tokens hashed at rest. Only admin endpoints return saved contact data; source labels and visit tokens grant no admin privileges. Token writes are creator-scoped, rate-limited, and limited to known events and fields. Production end-to-end Google login must be exercised by an authorized owner; local tests use signed-claim mocks and development accounts, never an owner's credentials.

@@ -2,6 +2,21 @@
 const priorHome = home;
 const priorRoute = route;
 window.removeEventListener('hashchange', priorRoute);
+let discoverySource='search';
+const leadSessions=new Map(),leadRequests=new Map();
+function entrySource(){return location.hash==='#explore'?discoverySource:location.hash==='#categories'?'category':'feed'}
+async function sendLeadActivity(handle,source,event,extra={}){
+ const key=handle+':'+source;
+ let token=leadSessions.get(key);
+ if(!token){try{token=sessionStorage.getItem('creomela-visit:'+key)}catch{}}
+ const result=await api('/public-creators/'+encodeURIComponent(handle)+'/activity',{method:'POST',signal:AbortSignal.timeout(3000),body:JSON.stringify({source,event,visitToken:token,...extra})});
+ if(result.visitToken){token=result.visitToken;leadSessions.set(key,token);try{sessionStorage.setItem('creomela-visit:'+key,token)}catch{}}
+ return token;
+}
+function leadActivity(handle,source,event,extra={}){const key=handle+':'+source;const task=(leadRequests.get(key)||Promise.resolve()).catch(()=>{}).then(()=>sendLeadActivity(handle,source,event,extra));leadRequests.set(key,task);return task}
+collaborate=async function(id){
+ try{const creator=await api('/creators/'+encodeURIComponent(id));const source=entrySource();await leadActivity(creator.handle,source,'contact_click').catch(()=>{});location.assign('/'+encodeURIComponent(creator.handle)+'?from='+source)}catch(error){toast(error.message)}
+};
 let setupValues = {}, setupStep = 0, authEmail = '', authSignup = false, setupEditing = false;
 
 header = function() {
@@ -9,7 +24,7 @@ header = function() {
 };
 bottom = function() {
   const current = location.hash;
-  return `<nav class="app-navigation" aria-label="Main navigation">${[['','⌂','Home'],['explore','⌕','Search'],['categories','▦','Category'],['dashboard','♙','Profile']].map(([hash,icon,label])=>`<a href="#${hash}" ${current==='#'+hash || (hash==='dashboard' && current==='#onboarding') || (!hash && !current)?'aria-current="page"':''}><span aria-hidden="true">${icon}</span><b>${label}</b></a>`).join('')}</nav>`;
+  return `<nav class="app-navigation" aria-label="Main navigation">${[['','⌂','Home'],['explore','⌕','Search'],['categories','▦','Category'],['dashboard','♙','Profile']].map(([hash,icon,label])=>`<a href="#${hash}" ${hash==='explore'?'onclick="discoverySource=\'search\';category=\'\'"':''} ${current==='#'+hash || (hash==='dashboard' && current==='#onboarding') || (!hash && !current)?'aria-current="page"':''}><span aria-hidden="true">${icon}</span><b>${label}</b></a>`).join('')}</nav>`;
 };
 footer = function() { return bottom(); };
 
@@ -105,7 +120,7 @@ function changeProfilePhoto() {
 }
 function openSettings() {
   if(!user)return authScreen();
-  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options">${user.role!=='admin'?'<button class="btn secondary" id="edit-details">Edit profile</button><a class="btn secondary" href="/api/auth/google?role='+user.role+'">Connect Google</a>':'<button class="btn secondary" id="admin-workspace">Manage workspace</button>'}<button class="btn secondary" id="settings-logout">Log out</button></div>`);
+  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options">${user.role!=='admin'?'<button class="btn secondary" id="edit-details">Edit profile</button><a class="btn secondary" href="/api/auth/google?role='+user.role+'">Connect Google</a>':'<button class="btn secondary" id="admin-workspace">Manage workspace</button>'}${user.adminEligible?'<a class="btn secondary" href="/#admin">Admin dashboard</a>':''}<button class="btn secondary" id="settings-logout">Log out</button></div>`);
   if($('#edit-details'))$('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
   if($('#admin-workspace'))$('#admin-workspace').onclick=()=>{closeModal();marketplaceDashboard()};
   $('#settings-logout').onclick=async()=>{try{await api('/logout',{method:'POST'});user=null;saved=[];setupValues={};setupStep=0;authEmail='';closeModal();history.replaceState(null,'','/#dashboard');authScreen()}catch(error){toast(error.message)}};
@@ -143,6 +158,7 @@ card = function(creator) {
 profile = async function(id) {
   try {
     const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(id)),api('/posts?creator='+encodeURIComponent(id))]);
+    leadActivity(creator.handle,entrySource(),'profile_open').catch(()=>{});
     modal(`<div class="profile-summary">${avatarMarkup(creator.image?.startsWith('/api/profile-photo/')?creator.image:null,creator.name)}<div><h2>${esc(creator.name)}</h2><p>@${esc(creator.handle)}</p><span>${esc([creator.city,creator.category].filter(Boolean).join(' · '))}</span></div></div><p>${esc(creator.about||'')}</p><button class="btn" onclick="collaborate('${esc(id)}')">Contact</button><h3>Posts</h3>${posts.length?posts.map(feedPost).join(''):'<p>No posts yet.</p>'}`,true);
   }catch(error){toast(error.message)}
 };
@@ -156,7 +172,7 @@ async function searchScreen() {
   $('#browse-country').onchange=async()=>{
     try{const states=$('#browse-country').value?await api('/locations?country='+encodeURIComponent($('#browse-country').value)):[];$('#browse-state').innerHTML='<option value="">All states</option>'+states.map(s=>`<option value="${s.code}">${esc(s.name)}</option>`).join('');await draw()}catch(error){toast(error.message)}
   };
-  $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value.trim();draw()};
+  $('#search-form').onsubmit=event=>{event.preventDefault();query=$('#search').value.trim();discoverySource='search';draw()};
   $('#browse-state').onchange=draw;
   await draw();
 }
@@ -180,12 +196,22 @@ async function publicCreatorPage(handle) {
   catch(error){$('.public-creator-page').innerHTML=`<section class="account-card"><h1>Creator link unavailable</h1><p>${esc(error.message)}</p><a class="btn secondary" href="/">Explore CreoMela</a></section>`;return;}
   document.title='Send a collaboration request · CreoMela';
   const avatar=creator.photoUrl?photo(creator.photoUrl):null;
-  $('.public-creator-page').innerHTML=`<section class="inquiry-identity">${avatarMarkup(avatar,creator.name)}<div><span class="eyebrow">WORK WITH</span><h1>${esc(creator.name)}</h1><p>@${esc(creator.handle)}${creator.city?' · '+esc(creator.city):''}</p></div></section><section class="account-card inquiry-card"><h2>Tell us what you have in mind</h2><p>A short brief is enough to get started. No account needed.</p><form id="creator-inquiry"><label for="inquiry-company">Company / name <span>(optional)</span></label><input id="inquiry-company" name="companyName" maxlength="120" autocomplete="organization"><label for="inquiry-requirements">What video do you need? *</label><textarea id="inquiry-requirements" name="requirements" rows="3" maxlength="3000" placeholder="Your product, video idea and anything the creator should know" required></textarea><div class="inquiry-fields"><div><label for="inquiry-phone">Calling number *</label><input id="inquiry-phone" name="phone" type="tel" autocomplete="tel" maxlength="25" required></div><div><label for="inquiry-whatsapp">WhatsApp number *</label><input id="inquiry-whatsapp" name="whatsapp" type="tel" maxlength="25" required></div><div><label for="inquiry-email">Email *</label><input id="inquiry-email" name="email" type="email" autocomplete="email" maxlength="254" required></div><div><label for="inquiry-budget">Budget (₹) *</label><input id="inquiry-budget" name="budget" type="number" min="1" max="1000000000" step="1" placeholder="Your estimated budget" required></div></div><label for="inquiry-website">Company website <span>(optional)</span></label><input id="inquiry-website" name="website" type="text" inputmode="url" maxlength="1000" placeholder="company.com"><label for="inquiry-more">More details <span>(optional)</span></label><textarea id="inquiry-more" name="additionalDetails" rows="5" maxlength="5000" placeholder="Anything else you would like us to know"></textarea><p class="tiny">Your requirement and contact details will be saved with the CreoMela team. WhatsApp will then open with your message. Review it and tap Send.</p><p class="error" id="inquiry-error" role="alert"></p><button class="btn" type="submit">Send requirement</button></form></section>`;
+  $('.public-creator-page').innerHTML=`<section class="inquiry-identity">${avatarMarkup(avatar,creator.name)}<div><span class="eyebrow">WORK WITH</span><h1>${esc(creator.name)}</h1><p>@${esc(creator.handle)}${creator.city?' · '+esc(creator.city):''}</p></div></section><section class="account-card inquiry-card"><h2>Tell us what you have in mind</h2><p>A short brief is enough to get started. No account needed.</p><form id="creator-inquiry"><label for="inquiry-company">Company / name <span>(optional)</span></label><input id="inquiry-company" name="companyName" maxlength="120" autocomplete="organization"><label for="inquiry-requirements">What video do you need? *</label><textarea id="inquiry-requirements" name="requirements" rows="3" maxlength="3000" placeholder="Your product, video idea and anything the creator should know" required></textarea><div class="inquiry-fields"><div><label for="inquiry-phone">Calling number *</label><input id="inquiry-phone" name="phone" type="tel" autocomplete="tel" maxlength="25" required></div><div><label for="inquiry-whatsapp">WhatsApp number *</label><input id="inquiry-whatsapp" name="whatsapp" type="tel" maxlength="25" required></div><div><label for="inquiry-email">Email *</label><input id="inquiry-email" name="email" type="email" autocomplete="email" maxlength="254" required></div><div><label for="inquiry-budget">Budget (₹) *</label><input id="inquiry-budget" name="budget" type="number" min="1" max="1000000000" step="1" placeholder="Your estimated budget" required></div></div><label for="inquiry-website">Company website <span>(optional)</span></label><input id="inquiry-website" name="website" type="text" inputmode="url" maxlength="1000" placeholder="company.com"><label for="inquiry-more">More details <span>(optional)</span></label><textarea id="inquiry-more" name="additionalDetails" rows="5" maxlength="5000" placeholder="Anything else you would like us to know"></textarea><p class="tiny">Your requirement and contact details will be saved with the CreoMela team. WhatsApp will then open with your message. Review it and tap Send.</p><label class="check"><input type="checkbox" id="inquiry-save-draft"> Save my draft and contact details for follow-up if I leave before submitting.</label><p class="tiny" id="draft-status" aria-live="polite">Page opens and form activity are counted without saving what you type unless you choose to save a draft.</p><p class="error" id="inquiry-error" role="alert"></p><button class="btn" type="submit">Send requirement</button></form></section>`;
+  const source=['bio','feed','category','search'].includes(new URLSearchParams(location.search).get('from'))?new URLSearchParams(location.search).get('from'):'bio';
+  const visitReady=leadActivity(creator.handle,source,'page_open').catch(()=>null);
+  let started=false,draftTimer,draftQueue=Promise.resolve();
+  const form=$('#creator-inquiry'),consent=$('#inquiry-save-draft');
+  const saveDraft=()=>{const allowed=consent.checked;const draft=allowed?Object.fromEntries(new FormData(form)):undefined;draftQueue=draftQueue.catch(()=>{}).then(async()=>{const token=await visitReady;if(!token)return;await leadActivity(creator.handle,source,'draft',{consent:allowed,draft});if($('#draft-status'))$('#draft-status').textContent=allowed?'Draft saved for follow-up.':'Saved draft removed. What you type is not saved before submission.';}).catch(()=>{if($('#draft-status'))$('#draft-status').textContent='Draft could not be saved. You can still submit your requirement.'})};
+  form.addEventListener('input',event=>{if(event.target===consent)return;if(!started){started=true;visitReady.then(token=>token&&leadActivity(creator.handle,source,'form_start')).catch(()=>{})}if(consent.checked){clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,900)}});
+  consent.onchange=()=>{clearTimeout(draftTimer);saveDraft()};
   $('#creator-inquiry').onsubmit=async event=>{
     event.preventDefault();const button=event.target.querySelector('[type=submit]');button.disabled=true;button.textContent='Sending…';
     try {
-      const result=await api('/public-creators/'+encodeURIComponent(creator.handle)+'/inquiries',{method:'POST',body:JSON.stringify({...Object.fromEntries(new FormData(event.target)),creatorId:creator.id})});
+      clearTimeout(draftTimer);await draftQueue;const visitToken=await visitReady;await leadActivity(creator.handle,source,'submit_attempt').catch(()=>{});
+      const result=await api('/public-creators/'+encodeURIComponent(creator.handle)+'/inquiries',{method:'POST',body:JSON.stringify({...Object.fromEntries(new FormData(event.target)),creatorId:creator.id,visitToken,source})});
       $('.inquiry-card').innerHTML=`<div class="inquiry-success" role="status"><span aria-hidden="true">✓</span><h2>Requirement received</h2><p>Your requirement has been saved with the CreoMela team.</p><p class="tiny">Reference: ${esc(result.reference)}</p><a href="${esc(result.whatsappUrl)}" class="btn">Open WhatsApp</a><p class="tiny">Your request is saved. Tap Send in WhatsApp to share it with our team.</p><a href="/" class="text-button">Explore creators</a></div>`;
+      await leadActivity(creator.handle,source,'whatsapp_open').catch(()=>{});
+      leadSessions.delete(creator.handle+':'+source);try{sessionStorage.removeItem('creomela-visit:'+creator.handle+':'+source)}catch{}
       location.assign(result.whatsappUrl);
     }catch(error){$('#inquiry-error').textContent=error.message;button.disabled=false;button.textContent='Send requirement'}
   };
@@ -210,4 +236,3 @@ route = async function() {
   }catch(error){toast(error.message)}
 };
 window.addEventListener('hashchange',()=>{closeModal();route()});
-(async()=>{let error;try{await refreshSession()}catch(e){error=e.message}await route();if(error)toast(error)})();

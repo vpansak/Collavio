@@ -81,7 +81,7 @@ categoryPage = function() {
     const term=$('#category-search').value.trim().toLowerCase();
     const matches=allCategories.filter(name=>name.toLowerCase().includes(term));
     $('#category-results').innerHTML=matches.length?matches.map(name=>`<button class="category-tile" data-category="${esc(name)}"><h3>${esc(name)}</h3><span class="tiny">Explore creators →</span></button>`).join(''):'<p>No matching categories. Try another word.</p>';
-    $('#category-results').querySelectorAll('button').forEach(button=>button.onclick=()=>{category=button.dataset.category;query='';location.hash='explore'});
+    $('#category-results').querySelectorAll('button').forEach(button=>button.onclick=()=>{discoverySource='category';category=button.dataset.category;query='';location.hash='explore'});
   };
   $('#category-search').oninput=draw;
   draw();

@@ -20,7 +20,7 @@
       "dest": "/server.js"
     },
     {
-      "src": "/(app\\.js|social\\.js|flow\\.js|style\\.css|social\\.css|flow\\.css|crew-theme\\.css|index\\.html|favicon\\.ico|robots\\.txt)$",
+      "src": "/(admin\\.js|admin\\.css|app\\.js|social\\.js|flow\\.js|style\\.css|social\\.css|flow\\.css|crew-theme\\.css|index\\.html|favicon\\.ico|robots\\.txt)$",
       "dest": "/public/$1"
     },
     {
