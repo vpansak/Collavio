@@ -25,3 +25,46 @@ h1,h2,h3,h4,.wordmark{font-family:Manrope,'DM Sans',sans-serif;color:var(--cm-na
 .creator-public-details{min-width:0;flex:1}.creator-name-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.creator-name-row h1{margin:0;overflow-wrap:anywhere}.creator-name-row .btn{padding:9px 18px}.creator-post-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.creator-post-tile{position:relative;aspect-ratio:3/4;overflow:hidden;background:#172a46;border-radius:5px}.creator-post-tile iframe,.creator-post-tile video{width:100%;height:100%;border:0;object-fit:cover;pointer-events:none}.creator-post-tile>button{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:flex-end;padding:10px;background:linear-gradient(transparent 70%,#0007);color:white;font-size:26px}.creator-post-tile>button:focus-visible{outline:3px solid #f1bc7c;outline-offset:-3px}.creator-post-grid>.empty{grid-column:1/-1}.creator-post-view{padding-top:24px}.creator-post-view .social-post{margin-bottom:0}.creator-posts-page>.profile-summary{align-items:flex-start}.creator-posts-page .profile-photo{flex-shrink:0}@media(max-width:600px){.creator-posts-page>.profile-summary{gap:14px}.creator-posts-page .profile-photo,.creator-posts-page .profile-initial{width:64px;height:64px}.creator-name-row{gap:10px}.creator-name-row h1{font-size:22px}.creator-name-row .btn{font-size:12px;padding:8px 12px}.creator-post-grid{gap:3px}}
 
 .creator-post-tile img{width:100%;height:100%;object-fit:cover}.creator-post-tile iframe{position:absolute;top:0;left:0;width:320px;height:570px;max-width:none;transform:scale(var(--preview-scale,.5));transform-origin:top left}
+
+/* Refined surfaces, depth and interaction without adding weight to the feed. */
+:root{--cm-shadow:0 10px 32px #162a4610,0 1px 3px #162a4605;--line:#e2e6ef}
+body{background:radial-gradient(ellipse at 100% 0,#e9eef9 0,transparent 45rem),radial-gradient(ellipse at 0 20%,#fff0dc 0,transparent 36rem),#f5f6fa;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:#f4c699;color:#172a46}
+.app-top{background:linear-gradient(110deg,#12233c,#213a5c);border-bottom-color:#d66c2c;box-shadow:0 5px 26px #12233c18}
+.app-top .brandmark{box-shadow:0 4px 12px #0002,3px 3px 0 #ffffff16;background:linear-gradient(135deg,#d66a2c,#a83e13)}
+.app-navigation{background:linear-gradient(175deg,#172c48,#12233b)}
+.app-navigation a{min-width:0;position:relative;transition:background-color .18s,color .18s,box-shadow .18s}
+.app-navigation a[aria-current=page]{background:linear-gradient(125deg,#c45c24,#a64114);box-shadow:0 6px 18px #0b17252b,inset 0 1px 0 #ffffff26}
+.app-navigation a:hover:not([aria-current=page]){background:#ffffff10}
+.social-post{box-shadow:0 8px 30px #172a460b;border-color:#dfe5ee}
+.post-author{background:linear-gradient(110deg,#fff4e8,#fff 80%);padding:17px 18px}
+.post-author .avatar{box-shadow:0 0 0 3px #fff;border-color:#eabb8d}
+.post-author button:hover strong{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#c77a46}
+.post-author .niche{font-size:11px;background:#fff0df;border:1px solid #efd2b5;white-space:nowrap}
+.post-source-link{text-decoration:none}.post-source-link:hover{background:#ffe6c8;text-decoration:underline}
+.post-actions{padding:16px 18px;gap:12px}.post-actions .btn{padding:10px 22px}
+.btn{box-shadow:0 4px 10px #9c42151a,inset 0 1px 0 #ffffff24}.btn:active{box-shadow:inset 0 2px 4px #0002}
+.account-card{box-shadow:0 18px 48px #172a460c;border-top-color:#cf6b30}
+.account-card h1{letter-spacing:-.045em}.account-card>p{max-width:48ch}
+.setup-photo{border-style:dashed;background:linear-gradient(120deg,#fff6eb,#f6f8fc)}
+#search-form>input,#category-search{border-width:1px;box-shadow:0 6px 20px #172a4607;min-height:50px}
+.creator-result{border-left-width:3px;box-shadow:0 4px 18px #172a4607}
+.creator-result:hover{border-color:#d6b38d;background:#fffdfa}
+.category-tile{box-shadow:0 7px 20px #172a4608;border-radius:18px;min-height:124px;padding:24px 20px}
+.category-tile:after{width:70px;height:70px;right:-16px;bottom:-22px;border-width:13px}
+.category-tile h3{letter-spacing:-.025em;font-size:18px}.category-tile .tiny{letter-spacing:.015em}
+.category-tile:nth-child(3n+2){background:linear-gradient(140deg,#213e62,#152943)}
+.category-tile:nth-child(3n){background:linear-gradient(140deg,#edf2fc,#dfe8f6)}
+.creator-posts-page>.profile-summary{padding:24px;border:1px solid #e1e6ef;border-radius:22px;background:linear-gradient(125deg,#fff4e6,#fff 70%);box-shadow:var(--cm-shadow);margin:0 0 28px}
+.creator-posts-page>.profile-summary .profile-photo{width:82px;height:82px;object-fit:cover}
+.creator-posts-page>h2{font-size:16px;font-weight:800;letter-spacing:.04em;border-bottom:1px solid #dfe5ee;padding-bottom:14px;margin:0 0 14px}
+.creator-name-row h1{font-size:28px;letter-spacing:-.04em}.creator-public-details>p{margin:10px 0 0;color:#667085;font-size:14px}
+.creator-post-tile{border:1px solid #172a4610;border-radius:9px;background:linear-gradient(145deg,#223c5c,#13233a)}
+.creator-post-tile>button{transition:background-color .18s}.creator-post-tile>button:hover{background-color:#172a4620}
+.creator-post-tile>button span{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#13233a80;font-size:20px}
+.inquiry-card{box-shadow:0 14px 40px #172a460a}.inquiry-identity{background:linear-gradient(115deg,#14263f,#2d4c72);border-color:#3a5271}
+.inquiry-card input,.inquiry-card textarea{background:#fafbfd}.inquiry-card button[type=submit]{min-height:50px}
+.modal{box-shadow:0 30px 95px #10213b33}.modal .close{z-index:2;box-shadow:0 2px 8px #172a4610}
+.admin-stats section{background:linear-gradient(145deg,#fff,#fffbf5)}.admin-table th:first-child{border-top-left-radius:9px}.admin-table th:last-child{border-top-right-radius:9px}
+@media(max-width:800px){.app-navigation{background:linear-gradient(110deg,#172c48,#12233b)}.post-author{padding:15px 16px}.home-feed .social-post{box-shadow:none}.category-tile{padding:20px 16px;min-height:112px}.category-tile h3{font-size:16px}.account-card{box-shadow:0 10px 30px #172a4608}.creator-posts-page>.profile-summary{padding:20px 16px;margin-bottom:24px;gap:14px}.creator-name-row h1{font-size:22px}.creator-posts-page>.profile-summary .profile-photo{width:64px;height:64px}.creator-post-tile{border-radius:5px}.post-actions .btn{padding:9px 18px}}
+@media(prefers-reduced-motion:reduce){.app-navigation a,.creator-post-tile>button{transition:none}}

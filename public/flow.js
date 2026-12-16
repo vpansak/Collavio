@@ -259,7 +259,7 @@ function openCreatorPost(index){
 }
 function creatorPostTile(post,index){
  let thumbnail='';if(post.type==='YouTube'){try{const id=new URL(post.embed).pathname.split('/').pop();if(/^[A-Za-z0-9_-]{11}$/.test(id))thumbnail='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'}catch{}}
- const preview=thumbnail?`<img src="${esc(thumbnail)}" alt="" loading="lazy">`:post.type==='Direct video'?`<video src="${esc(post.embed)}" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>`:`<iframe src="${esc(post.embed)}" title="Post preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ const preview=thumbnail?`<img src="${esc(thumbnail)}" alt="" loading="lazy" onerror="this.hidden=true">`:post.type==='Direct video'?`<video src="${esc(post.embed)}" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>`:`<iframe src="${esc(post.embed)}" title="Post preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
  return `<div class="creator-post-tile">${preview}<button type="button" onclick="openCreatorPost(${index})" aria-label="Open post ${index+1} by ${esc(post.name)}"><span aria-hidden="true">▷</span></button></div>`;
 }
 async function creatorPostsPage(uid){
