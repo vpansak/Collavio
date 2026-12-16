@@ -43,6 +43,8 @@ function installLeadTracking(app,db,creator,rateLimit,namespace='public-creators
 }
 async function adminLeads(db){
  const rows=await db.prepare("SELECT value FROM platform_settings WHERE key LIKE 'lead-visit:%'").all();
- return rows.map(row=>{const d=JSON.parse(row.value);return {id:d.id,creatorId:d.creatorId,creatorName:d.creatorName,creatorHandle:d.creatorHandle,categoryName:d.categoryName||'',source:d.source,firstSeen:d.firstSeen,lastSeen:d.lastSeen,events:d.events,consent:d.consent,draft:d.consent?d.draft:null,submittedReference:d.submittedReference,stage:d.submittedReference?'Submitted':d.consent&&d.draft?'Not submitted':d.events.form_start?'Form started':'Opened'}}).sort((a,b)=>b.lastSeen.localeCompare(a.lastSeen));
+ const submitted=await db.prepare("SELECT id,details FROM collaboration_requests WHERE brand_id IS NULL AND id LIKE 'INQ-%'").all();
+ const submissions=new Map(submitted.map(row=>[row.id,JSON.parse(row.details||'{}')]));
+ return rows.map(row=>{const d=JSON.parse(row.value);if(d.submittedReference&&submissions.has(d.submittedReference)){const details=submissions.get(d.submittedReference);d.draft=draftFields({...details,budget:String(details.budget||'')});d.consent=true}return {id:d.id,creatorId:d.creatorId,creatorName:d.creatorName,creatorHandle:d.creatorHandle,categoryName:d.categoryName||'',source:d.source,firstSeen:d.firstSeen,lastSeen:d.lastSeen,events:d.events,consent:d.consent,draft:d.consent?d.draft:null,submittedReference:d.submittedReference,stage:d.submittedReference?'Submitted':d.consent&&d.draft?'Not submitted':d.events.form_start?'Form started':'Opened'}}).sort((a,b)=>b.lastSeen.localeCompare(a.lastSeen));
 }
 module.exports={installLeadTracking,mutateVisit,adminLeads,sourceOf,visitSource};
