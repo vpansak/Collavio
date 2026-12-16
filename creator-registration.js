@@ -16,7 +16,7 @@ function creatorDetails(body) {
 }
 
 function whatsappApplication(body, applicationId) {
-  const message = ['Crew Mela creator application', `Application: ${applicationId}`, `Name: ${body.name}`, `Username: @${body.handle}`, `Instagram: https://www.instagram.com/${body.handle}/`, `WhatsApp: ${body.whatsapp}`, `Phone: ${body.phone}`, `Email: ${body.email}`, `Country: ${body.countryName}`, `State: ${body.stateName}`, `City: ${body.city}`, `Date of birth: ${body.dob}`, 'Status: Active'].join('\n');
+  const message = ['CreoMela creator application', `Application: ${applicationId}`, `Name: ${body.name}`, `Username: @${body.handle}`, `Instagram: https://www.instagram.com/${body.handle}/`, `WhatsApp: ${body.whatsapp}`, `Phone: ${body.phone}`, `Email: ${body.email}`, `Country: ${body.countryName}`, `State: ${body.stateName}`, `City: ${body.city}`, `Date of birth: ${body.dob}`, 'Status: Active'].join('\n');
   return 'https://wa.me/66942033973?text=' + encodeURIComponent(message);
 }
 module.exports = { creatorDetails, whatsappApplication };

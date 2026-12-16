@@ -70,7 +70,13 @@ async function createApp() {
   app.use(async (req, res, next) => {
     if (req.cookies.session) {
       const s = await one('SELECT user_id FROM sessions WHERE token=? AND expires>?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'), Date.now());
-      if (s) req.user = await require('./account-access').approvePendingAccount(db, await one('SELECT id,name,email,role,status FROM users WHERE id=?', s.user_id));
+      if (s) {
+        const row = await one('SELECT id,name,email,role,status,details FROM users WHERE id=?', s.user_id);
+        if (row) {
+          const {details,...safe}=row;
+          req.user = await require('./account-access').approvePendingAccount(db,{...safe,onboardingRequired:!!JSON.parse(details || '{}').onboardingRequired});
+        }
+      }
     }
     next();
   });
@@ -99,6 +105,7 @@ async function createApp() {
     }
     next();
   });
+  await require('./onboarding').installOnboarding(app, db, auth);
   const createSession = async (req, res, userId) => {
     await require('./account-access').approvePendingAccount(db, await one('SELECT id,status FROM users WHERE id=?', userId));
     if (req.cookies.session) await run('DELETE FROM sessions WHERE token=?', crypto.createHash('sha256').update(req.cookies.session).digest('hex'));
@@ -172,7 +179,11 @@ async function createApp() {
     res.json({ok:true, applicationId:uid, status:'approved', whatsappUrl:b.role === 'creator' && b.instagramUrl ? require('./creator-registration').whatsappApplication(b, uid) : null});
   });
   app.get('/api/creators', async (req, res) => {
-    let rows = await q("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,c.featured FROM creator_profiles c JOIN users u ON u.id=c.id WHERE u.status='approved'");
+    let rows = await q("SELECT c.id,u.name,c.handle,c.city,c.category,c.followers,c.views,c.rating,c.engagement,c.image,c.cover,c.about,c.available,c.verified,c.featured,u.details FROM creator_profiles c JOIN users u ON u.id=c.id WHERE u.status='approved'");
+    rows = rows.filter(c=>!JSON.parse(c.details || '{}').onboardingRequired).map(c=>{
+      const {details,...profile}=c;const location=JSON.parse(details || '{}');
+      return {...profile,country:location.country || '',state:location.state || ''};
+    }).filter(c=>(!req.query.country || c.country===req.query.country) && (!req.query.state || c.state===req.query.state));
     const s = String(req.query.q || '').toLowerCase();
     rows = rows.filter(c => s.split(/\s+/).filter(t => !['in', 'creator', 'creators', 'a', 'the', 'and'].includes(t)).every(t => [c.name, c.handle, c.city, c.category, c.about].join(' ').toLowerCase().includes(t)) && (!req.query.category || c.category === req.query.category) && (!req.query.city || c.city === req.query.city) && (!req.query.available || c.available));
     const budgetIds = new Set(req.query.budget ? (await q('SELECT id FROM creator_profiles WHERE budget<=?', Number(req.query.budget))).map(c => c.id) : []);
@@ -217,6 +228,7 @@ async function createApp() {
     });
   });
   app.post('/api/requests', auth(['brand']), async (req, res) => {
+    if(req.user.onboardingRequired)return res.status(400).json({error:'Complete your profile to contact creators.'});
     if (req.user.status !== 'approved') return res.status(403).json({
       error: 'This account is not active.'
     });
@@ -279,7 +291,7 @@ async function createApp() {
   app.get('/api/payments/:id/invoice', auth(), async (req, res) => {
     const p = await one('SELECT p.*,r.brand_id FROM payments p JOIN collaboration_requests r ON r.id=p.request_id WHERE p.id=?', req.params.id);
     if (!p || req.user.role !== 'admin' && p.brand_id !== req.user.id) return res.sendStatus(403);
-    res.type('text/plain').send(`CREW MELA — INVOICE\n${p.id}\nRequest: ${p.request_id}\nAmount: INR ${p.amount}\nStatus: ${p.status}\nPayment provider not configured. This invoice does not confirm payment.`);
+    res.type('text/plain').send(`CREOMELA — INVOICE\n${p.id}\nRequest: ${p.request_id}\nAmount: INR ${p.amount}\nStatus: ${p.status}\nPayment provider not configured. This invoice does not confirm payment.`);
   });
   app.patch('/api/profile', auth(), async (req, res) => {
     const b = req.body;
@@ -302,6 +314,7 @@ async function createApp() {
     res.json(posts.slice(0,100));
   });
   app.post('/api/posts', auth(['creator']), async (req, res) => {
+    if(req.user.onboardingRequired)return res.status(400).json({error:'Complete your profile before posting.'});
     if (req.user.status !== 'approved') return res.status(403).json({error:'This account is not active.'});
     const {platform,url} = req.body;
     let embed;
@@ -312,6 +325,7 @@ async function createApp() {
     res.status(201).json({id:postId,embed});
   });
   app.post('/api/portfolio', auth(['creator']), async (req, res) => {
+    if(req.user.onboardingRequired)return res.status(400).json({error:'Complete your profile before posting.'});
     if (req.user.status !== 'approved') return res.status(403).json({error:'This account is not active.'});
     const b = req.body;
     try {
@@ -355,7 +369,7 @@ async function createApp() {
       files: 1
     }
   });
-  app.post('/api/uploads', auth(['creator']), (req,res,next)=>{if(req.user.status !== 'approved')return res.status(403).json({error:'This account is not active.'});if(process.env.VERCEL)return res.status(503).json({error:'Permanent media storage is not configured yet. Add portfolio links instead.'});next()}, upload.single('file'), async (req, res) => {
+  app.post('/api/uploads', auth(['creator']), (req,res,next)=>{if(req.user.onboardingRequired)return res.status(400).json({error:'Complete your profile before posting.'});if(req.user.status !== 'approved')return res.status(403).json({error:'This account is not active.'});if(process.env.VERCEL)return res.status(503).json({error:'Permanent media storage is not configured yet. Add portfolio links instead.'});next()}, upload.single('file'), async (req, res) => {
     if (!req.file) return res.status(400).json({
       error: 'Choose a portfolio file.'
     });
@@ -388,7 +402,7 @@ async function createApp() {
       error: 'Something went wrong. Please try again.'
     });
   });
-  if (!process.env.VERCEL) app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('Crew Mela running'));
+  if (!process.env.VERCEL) app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('CreoMela running'));
   return app;
 }
 let ready;
@@ -404,7 +418,7 @@ module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Retry-After', '60');
-    res.end(JSON.stringify({error:'Crew Mela is temporarily unavailable. Please try again shortly.',code:'SERVICE_UNAVAILABLE'}));
+    res.end(JSON.stringify({error:'CreoMela is temporarily unavailable. Please try again shortly.',code:'SERVICE_UNAVAILABLE'}));
   }
 };
 if (!process.env.VERCEL) {
