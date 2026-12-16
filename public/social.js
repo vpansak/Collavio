@@ -59,7 +59,7 @@ function accountEntry() {
 bottom = function() { return `<nav class="bottom-nav" aria-label="Main navigation"><button onclick="location.hash=''" class="${!location.hash?'active':''}"><span>⌂</span>Home</button><button onclick="location.hash='explore'"><span>⌕</span>Search</button><button onclick="location.hash='categories'"><span>▦</span>Category</button><button onclick="${user?"location.hash='dashboard'":"accountEntry()"}"><span>♙</span>Profile</button></nav>`; };
 
 function feedPost(post) {
-  return `<article class="social-post"><div class="post-author">${post.image?`<img class="avatar" src="${photo(post.image,100)}" alt="">`:`<span class="avatar avatar-initial" aria-hidden="true">${esc(post.name.charAt(0).toUpperCase())}</span>`}<button onclick="profile('${esc(post.creator_id)}')"><strong>${esc(post.name)}</strong><small>@${esc(post.handle)}</small></button><span class="niche">${esc(post.type)}</span></div><iframe class="post-video" src="${esc(post.embed)}" title="${esc(post.name)} — ${esc(post.type)} video" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="post-actions"><button onclick="profile('${esc(post.creator_id)}')">★ ${post.rating?Number(post.rating).toFixed(1):'Ratings'}</button><button class="btn" onclick="collaborate('${esc(post.creator_id)}')">Contact</button></div></article>`;
+  return `<article class="social-post"><div class="post-author">${post.image?`<img class="avatar" src="${photo(post.image,100)}" alt="">`:`<span class="avatar avatar-initial" aria-hidden="true">${esc(post.name.charAt(0).toUpperCase())}</span>`}<button onclick="profile('${esc(post.creator_id)}')"><strong>${esc(post.name)}</strong><small>@${esc(post.handle)}</small></button>${post.type==='Direct video'?'':`<span class="niche">${esc(post.type)}</span>`}</div>${post.type==='Direct video'?`<video class="post-video native-video" src="${esc(post.embed)}" playsinline preload="metadata" loop tabindex="0" role="button" aria-label="Play video" onclick="toggleFeedVideo(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFeedVideo(this)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"></video><p class="video-error" hidden>This video could not be played. Use a public MP4 or WebM video link.</p>`:`<iframe class="post-video" src="${esc(post.embed)}" title="${esc(post.name)} — ${esc(post.type)} video" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}<div class="post-actions"><button onclick="profile('${esc(post.creator_id)}')">★ ${post.rating?Number(post.rating).toFixed(1):'Ratings'}</button><button class="btn" onclick="collaborate('${esc(post.creator_id)}')">Contact</button></div></article>`;
 }
 
 home = async function() {
@@ -87,11 +87,16 @@ categoryPage = function() {
   draw();
 };
 
+async function toggleFeedVideo(video) {
+  if(!video.paused){video.pause();video.setAttribute('aria-label','Play video');return}
+  document.querySelectorAll('video.native-video').forEach(other=>{if(other!==video){other.pause();other.setAttribute('aria-label','Play video')}});
+  try{await video.play();video.setAttribute('aria-label','Pause video')}catch{toast('This video could not be played. Check that its link is public.')}
+}
 function openPost() {
   if(!user) return accountEntry();
   if(user.role!=='creator') return toast('Only creators can publish posts.');
   if(user.status!=='approved') return toast('This account is not active.');
-  modal(`<h2>Create a post</h2><form id="new-post"><label for="post-platform">Platform</label><select id="post-platform" name="platform">${['Instagram','YouTube','Facebook','Google Drive'].map(p=>`<option>${p}</option>`).join('')}</select><label for="post-url">Video link</label><input id="post-url" name="url" type="url" required placeholder="https://"><p class="tiny">Use your own or authorized content. The video must allow embedding; Google Drive sharing must allow viewers to access it. Provider controls may open the original service.</p><p class="error" id="form-error" role="alert"></p><button class="btn" type="submit">Post</button></form>`);
+  modal(`<h2>Create a post</h2><form id="new-post"><label for="post-platform">Platform</label><select id="post-platform" name="platform">${['Direct video','Instagram','YouTube','Facebook','Google Drive'].map(p=>`<option>${p}</option>`).join('')}</select><label for="post-url">Video link</label><input id="post-url" name="url" type="url" required placeholder="https://"><p class="tiny">Direct video: use a public .mp4 or .webm URL for tap-to-play without provider branding. Instagram, YouTube, Facebook and Drive links use their official players and may show provider controls. Only share authorized content.</p><p class="error" id="form-error" role="alert"></p><button class="btn" type="submit">Post</button></form>`);
   $('#new-post').onsubmit=async event=>{
     event.preventDefault();
     const button=event.target.querySelector('button');button.disabled=true;

@@ -8,6 +8,10 @@ Profile offers email-first login for existing password accounts and Continue wit
 
 Creators enter name, Instagram profile URL, WhatsApp and contact numbers, email, age, country/state and a manually entered city. A second step collects optional Instagram follower count, YouTube channel/subscribers and Facebook page/followers. Completing setup opens the Post form directly. Brands enter brand name, contact/WhatsApp numbers, email, optional website, category and location, then browse creators. Google-verified email cannot be replaced through profile setup.
 
+Edit profile restores the saved account email; only first-time setup uses the example email placeholder. New profiles default to India while country/state selections remain editable, and saved countries are kept on subsequent edits. Creator and brand profiles support changing a photo from the avatar or Edit profile. JPG/PNG/WebP inputs up to 3 MB are converted to 256px JPEG thumbnails and stored persistently in private user details; public APIs return a photo URL rather than photo bytes or private metadata.
+
+Public HTTPS MP4/WebM URLs can be posted as Direct video. The app uses an inline native player with tap/keyboard play and pause, no iframe or provider branding, and no visible player controls. Leaving the page pauses playback. Instagram reel-page links still use official Instagram embeds; their branding and controls cannot be removed or replaced by scraping the video.
+
 Setup uses the existing private user details and creator/business profile tables; no new schema migration or environment variables are needed. Existing password accounts can still sign in. Explicitly blocked/rejected users remain inactive. Country/state options use the country-state-city dataset.
 
 Posts support Instagram, YouTube, Facebook and Google Drive embeds. Video files remain with the provider. Sharing permissions, embed availability and original provider controls still apply. Creator discovery supports country, state, city, category, name and username filters. Private contact details and age are not included in public discovery.
