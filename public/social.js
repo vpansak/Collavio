@@ -5,7 +5,7 @@ const marketplaceDashboard = dashboard;
 const marketplaceProfile = profile;
 let countries = [];
 let creatorSignupStep = 0;
-for(const name of ['Club','Music','Sports','Art','Automobile','Real Estate','Health','Pets','Parenting','Finance','Books','Local Business']) if(!allCategories.includes(name)) allCategories.push(name);
+for(const name of ['Hotel','Resort','Club','Music','Sports','Art','Automobile','Real Estate','Health','Pets','Parenting','Finance','Books','Local Business']) if(!allCategories.includes(name)) allCategories.push(name);
 
 function locationSelect(name, label, values, required = true) {
   return `<div><label for="f-${name}">${label}${required?' *':''}</label><select id="f-${name}" name="${name}" ${required?'required':''}><option value="">Select ${label.toLowerCase()}</option>${values.map(v=>`<option value="${esc(v.code)}" ${registration[name]===v.code?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>`;
