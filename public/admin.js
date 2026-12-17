@@ -67,7 +67,7 @@ async function loadManagedPosts(id){
  const list=$('#admin-post-list');if(!list||list.dataset.creator!==id)return;
  try{
   const posts=await api('/admin/creators/'+encodeURIComponent(id)+'/posts');if(!list.isConnected)return;
-  list.innerHTML=posts.length?posts.map(p=>`<article class="managed-post"><div><b>${esc(p.type)}</b><p>${esc(p.url)}</p></div><button class="btn secondary" data-delete-post="${esc(p.id)}">Delete</button></article>`).join(''):'<p>No posts yet.</p>';
+  list.innerHTML=posts.length?posts.map(p=>`<article class="managed-post"><div class="managed-post-info">${managedPostThumbnail(p)}<b>${esc(p.type)}</b></div><button class="btn secondary" data-delete-post="${esc(p.id)}">Delete</button></article>`).join(''):'<p>No posts yet.</p>';
   list.querySelectorAll('[data-delete-post]').forEach(b=>b.onclick=async()=>{
    if(!confirm('Delete this post?'))return;b.disabled=true;
    try{await api('/admin/creators/'+encodeURIComponent(id)+'/posts/'+encodeURIComponent(b.dataset.deletePost),{method:'DELETE'});await loadManagedPosts(id);toast('Post deleted.')}
@@ -187,4 +187,29 @@ function adminCreateProfile(){
   const link=document.createElement('a');link.href=result.bioPath;link.textContent=location.origin+result.bioPath;link.target='_blank';link.rel='noopener';output.append(link);
   adminData=await api('/admin/data');
  }catch(error){$('#create-profile-error').textContent=error.message}finally{button.disabled=false}};
+}
+
+function managedPostThumbnail(post){
+ let url;try{url=new URL(post.url);if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error()}catch{return '<span class="managed-thumb managed-thumb-empty" aria-label="Preview unavailable">▷</span>'}
+ const host=url.hostname.replace(/^www\./,'').toLowerCase();
+ let media='';
+ if(post.type==='YouTube'&&['youtube.com','m.youtube.com','youtu.be'].includes(host)){
+  const id=host==='youtu.be'?url.pathname.slice(1):url.searchParams.get('v')||url.pathname.match(/^\/(?:shorts|embed)\/([\w-]+)/)?.[1];
+  if(/^[\w-]{11}$/.test(id||''))media='<img src="https://i.ytimg.com/vi/'+id+'/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">';
+ }else if(post.type==='Direct video'&&/\.(mp4|webm)$/i.test(url.pathname)){
+  media='<video src="'+esc(url.href)+'#t=0.1" muted playsinline preload="metadata" aria-hidden="true"></video>';
+ }else{
+  let embed='';
+  if(post.type==='Instagram'&&host==='instagram.com'){
+   const m=url.pathname.match(/^\/(reel|p|tv)\/([\w-]+)\/?$/);
+   if(m)embed='https://www.instagram.com/'+m[1]+'/'+m[2]+'/embed/';
+  }else if(post.type==='Google Drive'&&host==='drive.google.com'){
+   const id=url.pathname.match(/^\/file\/d\/([\w-]+)/)?.[1]||url.searchParams.get('id');
+   if(/^[\w-]{10,}$/.test(id||''))embed='https://drive.google.com/file/d/'+id+'/preview';
+  }else if(post.type==='Facebook'&&['facebook.com','m.facebook.com','fb.watch'].includes(host)){
+   embed='https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(url.href)+'&show_text=false';
+  }
+  if(embed)media='<iframe src="'+esc(embed)+'" title="Post preview" loading="lazy" tabindex="-1" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+ }
+ return media?'<span class="managed-thumb" aria-label="Post preview">'+media+'</span>':'<span class="managed-thumb managed-thumb-empty" aria-label="Preview unavailable">▷</span>';
 }
