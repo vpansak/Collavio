@@ -40,16 +40,11 @@ footer = function() { return bottom(); };
 
 function authScreen(signup = false, error = '') {
   authSignup=signup;
-  $('#app').innerHTML=`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button><button class="btn secondary instagram-login" id="instagram-continue">Continue with Instagram</button>${signup?'':`<p class="auth-divider">or log in with email and password</p><form id="creator-password-login"><label for="login-identifier">Instagram ID or email</label><input id="login-identifier" name="identifier" required autocomplete="username" maxlength="254"><label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form>`}<p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`;
+  $('#app').innerHTML=`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button>${signup?'':`<p class="auth-divider">or log in with email and password</p><form id="creator-password-login"><label for="login-identifier">Instagram ID or email</label><input id="login-identifier" name="identifier" required autocomplete="username" maxlength="254"><label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form>`}<p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`;
   $('#auth-switch').onclick=()=>authScreen(!signup);
   if(!signup) $('#creator-password-login').onsubmit=async event=>{
     event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
     try{await api('/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});await refreshSession();location.hash='dashboard';await dashboard()}
-    catch(error){$('#form-error').textContent=error.message;button.disabled=false}
-  };
-  $('#instagram-continue').onclick=async()=>{
-    const button=$('#instagram-continue');button.disabled=true;
-    try{const providers=await api('/auth/providers');if(!providers.instagram)throw Error('Instagram login is not configured yet.');location.assign('/api/auth/instagram')}
     catch(error){$('#form-error').textContent=error.message;button.disabled=false}
   };
   $('#google-continue').onclick=async()=>{
