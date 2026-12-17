@@ -63,7 +63,8 @@ async function createApp() {
     limit: '1mb'
   }));
   app.use(cookieParser());
-  require('./workspace-reset').installWorkspaceReset(app,db);
+
+
   app.use('/api', rateLimit({
     windowMs: 60000,
     limit: 200
@@ -101,6 +102,7 @@ async function createApp() {
   });
   app.use('/api/admin',(req,res,next)=>{res.set('Cache-Control','no-store');next()});
   require('./admin-portal').installAdminPortal(app,db,auth);
+  require('./managed-accounts').installManagedAccounts(app,db,auth);
   await require('./onboarding').installOnboarding(app, db, auth);
   require('./profile-photo').installProfilePhotos(app, db, auth);
   require('./creator-links').installCreatorLinks(app, db, auth);
@@ -123,8 +125,8 @@ async function createApp() {
     windowMs: 900000,
     limit: 30
   }), async (req, res) => {
-    const u = await one('SELECT * FROM users WHERE email=?', String(req.body.email || '').toLowerCase());
-    if (!u || !u.password || !(await bcrypt.compare(req.body.password || '', u.password))) return res.status(400).json({
+    const u = await require('./managed-accounts').findCreatorLogin(db,req.body.identifier || req.body.email);
+    if (!u || typeof req.body.password !== 'string' || !u.password || !(await bcrypt.compare(req.body.password, u.password))) return res.status(400).json({
       error: 'Email or password is incorrect.'
     });
     if (['blocked', 'rejected'].includes(u.status)) return res.status(403).json({
@@ -152,6 +154,7 @@ async function createApp() {
     if (await one('SELECT id FROM users WHERE email=?', b.email.toLowerCase())) return res.status(409).json({
       error: 'An account already exists with that email.'
     });
+    if (b.role === 'creator' && await require('./influencer-management').instagramOwner(db,String(b.handle||'').toLowerCase())) return res.status(409).json({error:'That username is already registered. Choose another username.'});
     if (b.role === 'creator' && (await one('SELECT id FROM creator_profiles WHERE lower(handle)=lower(?)', b.handle || ''))) return res.status(409).json({
       error: 'That username is already registered. Choose another username.'
     });

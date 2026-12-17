@@ -7,8 +7,9 @@ const adminDay=value=>{if(!value)return '';const d=new Date(value);return [d.get
 const adminTab=()=>location.hash.split('/')[1]||'overview';
 function adminLogin(error=''){
  document.body.classList.remove('public-creator-view');document.body.classList.add('admin-view');
- $('#app').innerHTML=`<main class="admin-login"><a class="logo" href="/"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><section class="account-card"><div class="eyebrow">ADMIN ACCESS</div><h1>Admin login</h1><p>Sign in with a registered Google account.</p><button class="btn google-button" id="admin-google">Continue with Google</button><p id="admin-error" class="error" role="alert">${esc(error)}</p><a class="text-button" href="/">Back to website</a></section></main>`;
+ $('#app').innerHTML=`<main class="admin-login"><a class="logo" href="/"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><section class="account-card"><div class="eyebrow">ADMIN ACCESS</div><h1>Admin login</h1><p>Sign in with a registered Google account.</p><button class="btn google-button" id="admin-google">Continue with Google</button><p class="auth-divider">or log in with email and password</p><form id="admin-password-login"><label for="admin-login-email">Admin email</label><input id="admin-login-email" name="email" type="email" required autocomplete="username"><label for="admin-login-password">Password</label><input id="admin-login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form><p id="admin-error" class="error" role="alert">${esc(error)}</p><a class="text-button" href="/">Back to website</a></section></main>`;
  $('#admin-google').onclick=()=>location.assign('/api/auth/google?role=admin');
+ $('#admin-password-login').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await api('/admin/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});history.replaceState(null,'','/admin');await adminRoute()}catch(error){$('#admin-error').textContent=error.message;button.disabled=false}};
 }
 function filteredInquiries(){return adminData.inquiries.filter(i=>{
  const day=adminDay(i.createdAt),q=adminFilters.query.toLowerCase();
@@ -26,7 +27,62 @@ function adminUserDetail(id){
  const u=adminData.users.find(u=>u.id===id);if(!u)return;
  const labels={contactEmail:'Contact email',phone:'Calling number',whatsapp:'WhatsApp number',countryName:'Country',stateName:'State',city:'City',age:'Age',dob:'Date of birth',instagramUrl:'Instagram',instagramFollowers:'Instagram followers',youtubeUrl:'YouTube',youtubeSubscribers:'Subscribers',facebookUrl:'Facebook',facebookFollowers:'Facebook followers',website:'Website',businessCategory:'Brand category',about:'About'};
  const inquiries=adminData.inquiries.filter(i=>u.role==='creator'?i.creatorId===u.id:i.brandId===u.id);
- modal(`<div class="eyebrow">USER DETAILS</div><h2>${esc(u.name)}</h2><dl class="admin-details">${[['Email',u.email],['Role',u.role],['Status',u.status],['Username',u.handle],['Received inquiries',u.receivedInquiries],['Sent from account',u.submittedInquiries],...Object.entries(u.profile).map(([k,v])=>[labels[k]||k,v])].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v??'—')}</dd>`).join('')}</dl><h3>All inquiries (${inquiries.length})</h3>${inquiryTable(inquiries)}`,true);wireAdminTables();
+ const path='/'+encodeURIComponent(u.handle||'');
+ modal(`<div class="eyebrow">USER DETAILS</div><h2>${esc(u.name)}</h2><dl class="admin-details">${[['Email',u.email||'Not added'],['Role',u.role],['Status',u.status],['Username',u.handle],['Received inquiries',u.receivedInquiries],['Sent from account',u.submittedInquiries],...Object.entries(u.profile).map(([k,v])=>[labels[k]||k,v])].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v??'—')}</dd>`).join('')}</dl>
+ ${u.role==='creator'?`<section class="admin-panel"><h3>Influencer management</h3><p>Bio link <a href="${esc(path)}" target="_blank" rel="noopener">${esc(location.origin+path)}</a></p><button class="btn secondary" id="admin-edit-creator">Edit profile</button>
+ <form id="admin-photo-form" class="managed-form"><label>Profile photo (up to 3 MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><button class="btn secondary" type="submit">Update photo</button></form><h3>Posts</h3><button class="btn" id="admin-add-post">Add post</button><div id="admin-post-form-wrap" hidden></div><div id="admin-post-list" data-creator="${esc(id)}">Loading posts…</div><p class="error" id="admin-post-error" role="alert"></p></section>`:''}
+ <h3>All inquiries (${inquiries.length})</h3>${inquiryTable(inquiries)}`,true);wireAdminTables();
+ if(u.role==='creator'){
+  $('#admin-edit-creator').onclick=()=>adminEditCreator(u);
+  $('#admin-photo-form').onsubmit=async event=>{
+   event.preventDefault();const form=event.target;try{
+    const response=await fetch('/api/admin/creators/'+encodeURIComponent(id)+'/photo',{method:'POST',body:new FormData(form)});
+    const result=await response.json();if(!response.ok)throw Error(result.error||'Photo upload failed.');
+    form.reset();toast('Profile photo updated.');
+   }catch(error){$('#admin-post-error').textContent=error.message}
+  };
+  $('#admin-add-post').onclick=()=>adminPostForm(id);
+  loadManagedPosts(id);
+ }
+}
+function adminEditCreator(u){
+ modal(`<div class="eyebrow">INFLUENCER PROFILE</div><h2>Edit profile</h2><form id="admin-edit-form" class="managed-form">
+ <label>Name</label><input name="name" required maxlength="120" value="${esc(u.name)}">
+ <label>Instagram ID or profile link</label><input name="instagram" required value="${esc(u.profile.instagramUrl||u.handle)}">
+ <label>Email (optional)</label><input name="email" type="email" value="${esc(u.email||'')}">
+ <label>Mobile (optional)</label><input name="phone" type="tel" value="${esc(u.profile.phone||'')}">
+ <label>WhatsApp (optional)</label><input name="whatsapp" type="tel" value="${esc(u.profile.whatsapp||'')}">
+ <label>City</label><input name="city" maxlength="120" value="${esc(u.profile.city||'')}">
+ <label>Category</label><input name="category" maxlength="80" value="${esc(u.profile.category||'Lifestyle')}">
+ <label>About</label><textarea name="about" maxlength="2000">${esc(u.profile.about||'')}</textarea>
+ <label>New password (optional)</label><input name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password">
+ <label>Confirm new password</label><input name="confirmPassword" type="password" minlength="10" maxlength="72" autocomplete="new-password">
+ <p class="tiny">Changing the email disconnects the previous Google login and signs the creator out.</p>
+ <p class="error" id="managed-edit-error" role="alert"></p><button class="btn" type="submit">Save changes</button></form>`,true);
+ $('#admin-edit-form').onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector('button');b.disabled=true;try{
+  await api('/admin/creators/'+encodeURIComponent(u.id),{method:'PATCH',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+  adminData=await api('/admin/data');adminUserDetail(u.id);toast('Profile updated.');
+ }catch(error){$('#managed-edit-error').textContent=error.message;b.disabled=false}};
+}
+async function loadManagedPosts(id){
+ const list=$('#admin-post-list');if(!list||list.dataset.creator!==id)return;
+ try{
+  const posts=await api('/admin/creators/'+encodeURIComponent(id)+'/posts');if(!list.isConnected)return;
+  list.innerHTML=posts.length?posts.map(p=>`<article class="managed-post"><div><b>${esc(p.type)}</b><p>${esc(p.url)}</p></div><button class="btn secondary" data-delete-post="${esc(p.id)}">Delete</button></article>`).join(''):'<p>No posts yet.</p>';
+  list.querySelectorAll('[data-delete-post]').forEach(b=>b.onclick=async()=>{
+   if(!confirm('Delete this post?'))return;b.disabled=true;
+   try{await api('/admin/creators/'+encodeURIComponent(id)+'/posts/'+encodeURIComponent(b.dataset.deletePost),{method:'DELETE'});await loadManagedPosts(id);toast('Post deleted.')}
+   catch(error){$('#admin-post-error').textContent=error.message;b.disabled=false}
+  });
+ }catch(error){if(list.isConnected)list.textContent=error.message}
+}
+function adminPostForm(id){
+ const wrap=$('#admin-post-form-wrap');wrap.hidden=false;
+ wrap.innerHTML=`<form id="managed-post-form" class="managed-form"><label>Platform</label><select name="platform">${['Direct video','Instagram','YouTube','Facebook','Google Drive'].map(p=>`<option>${p}</option>`).join('')}</select><label>Video link</label><input name="url" type="url" required placeholder="https://"><p class="error" id="managed-post-error" role="alert"></p><button class="btn" type="submit">Publish post</button></form>`;
+ $('#managed-post-form').onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector('button');b.disabled=true;try{
+  await api('/admin/creators/'+encodeURIComponent(id)+'/posts',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+  wrap.hidden=true;wrap.innerHTML='';await loadManagedPosts(id);toast('Post published.');
+ }catch(error){$('#managed-post-error').textContent=error.message;b.disabled=false}};
 }
 function csvCell(value){let s=String(value??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function downloadAdminCsv(rows,name){const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -40,12 +96,14 @@ function drawAdminRows(){
 }
 async function adminSettings(){
  const settings=await api('/admin/settings');
- $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Admin account</h2><p>${esc(settings.email)}</p><p class="tiny">Google sign-in · ${settings.approvedAccountCount} registered accounts</p><a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" class="text-button">Manage Google account security ↗</a><form id="admin-settings-form"><label for="admin-whatsapp">Inquiry WhatsApp number</label><input id="admin-whatsapp" type="tel" value="${esc(settings.whatsappNumber)}" required><p class="tiny">Include the country calling code. Saved inquiries open a WhatsApp draft to this number.</p><p class="error" id="admin-settings-error"></p><button class="btn" type="submit">Save number</button></form><button class="btn secondary" id="admin-logout">Log out</button></section>`;
+ $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Admin account</h2><p>${esc(settings.email)}</p><p class="tiny">Admin access · ${settings.approvedAccountCount} registered accounts</p><a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" class="text-button">Manage Google account security ↗</a><form id="admin-settings-form"><label for="admin-whatsapp">Inquiry WhatsApp number</label><input id="admin-whatsapp" type="tel" value="${esc(settings.whatsappNumber)}" required><p class="tiny">Include the country calling code. Saved inquiries open a WhatsApp draft to this number.</p><p class="error" id="admin-settings-error"></p><button class="btn" type="submit">Save number</button></form><form id="admin-password-form"><label for="admin-new-password">Set or change your admin password</label><input id="admin-new-password" name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password"><label for="admin-confirm-password">Confirm password</label><input id="admin-confirm-password" type="password" minlength="12" maxlength="72" required autocomplete="new-password"><p class="error" id="admin-password-error"></p><button class="btn" type="submit">Save admin password</button></form><button class="btn secondary" id="admin-logout">Log out</button></section>`;
  $('#admin-settings-form').onsubmit=async event=>{event.preventDefault();try{await api('/admin/settings',{method:'PATCH',body:JSON.stringify({whatsappNumber:$('#admin-whatsapp').value})});toast('WhatsApp number updated.')}catch(error){$('#admin-settings-error').textContent=error.message}};
+ $('#admin-password-form').onsubmit=async event=>{event.preventDefault();const password=$('#admin-new-password').value;if(password!==$('#admin-confirm-password').value){$('#admin-password-error').textContent='Passwords do not match.';return}try{await api('/admin/password',{method:'POST',body:JSON.stringify({password})});event.target.reset();$('#admin-password-error').textContent='';toast('Admin password saved.')}catch(error){$('#admin-password-error').textContent=error.message}};
  $('#admin-logout').onclick=async()=>{await api('/admin/logout',{method:'POST'});adminUser=null;adminData=null;clearInterval(adminTimer);adminLogin()};
 }
 async function renderAdminContent(){
  const tab=adminTab();const content=$('#admin-content');if(!content||!adminData)return;
+ if(tab==='create')return adminCreateProfile();
  if(tab==='settings')return adminSettings();
  if(tab==='leads')return renderAdminLeads();
  if(tab==='overview'){
@@ -74,12 +132,12 @@ async function adminFailure(error){
 async function loadAdminData(){adminData=await api('/admin/data');await renderAdminContent()}
 async function adminWorkspace(){
  clearInterval(adminTimer);document.body.classList.remove('public-creator-view');document.body.classList.add('admin-view');
- const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',settings:'Settings'};
- $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
+ const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',create:'Create influencer',settings:'Settings'};
+ $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['create','＋'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
  $('#admin-refresh').onclick=()=>loadAdminData().catch(adminFailure);
  $('#admin-back-site').onclick=()=>location.assign('/');
  try{await loadAdminData()}catch(error){await adminFailure(error);return}
- adminTimer=setInterval(async()=>{if(document.hidden||location.pathname!=='/admin'||$('#modal').textContent.trim()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;try{await loadAdminData()}catch(error){await adminFailure(error)}},30000);
+ adminTimer=setInterval(async()=>{if(document.hidden||location.pathname!=='/admin'||['create','settings'].includes(adminTab())||$('#modal').textContent.trim()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;try{await loadAdminData()}catch(error){await adminFailure(error)}},30000);
 }
 async function adminRoute(){
  clearInterval(adminTimer);closeModal();
@@ -114,4 +172,21 @@ function renderAdminLeads(){
  $('#lead-search').oninput=draw;$('#lead-source').onchange=draw;$('#lead-stage').onchange=draw;draw();
  const groups=new Map();for(const l of all){const key=l.creatorId+':'+l.source;const g=groups.get(key)||{name:l.creatorName,handle:l.creatorHandle,source:l.source,visits:0,submitted:0};g.visits++;if(l.submittedReference)g.submitted++;groups.set(key,g)}
  $('#lead-analysis').innerHTML=groups.size?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>Creator</th><th>From</th><th>Visits</th><th>Submitted visits</th></tr></thead><tbody>${[...groups.values()].map(g=>`<tr><td>${esc(g.name)}<small>@${esc(g.handle)}</small></td><td>${esc(sourceLabels[g.source])}</td><td>${g.visits}</td><td>${g.submitted}</td></tr>`).join('')}</tbody></table></div>`:'<p>No visit activity yet.</p>';
+}
+
+function adminCreateProfile(){
+ $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Create influencer</h2><p>Create an influencer ID and share their login details securely.</p>
+ <form id="admin-create-form"><label for="new-creator-name">Influencer name</label><input id="new-creator-name" name="name" required maxlength="120" autocomplete="off">
+ <label for="new-creator-instagram">Instagram ID</label><input id="new-creator-instagram" name="instagram" required maxlength="300" placeholder="@creator">
+ <label for="new-creator-email">Email (optional)</label><input id="new-creator-email" name="email" type="email" maxlength="254" autocomplete="off">
+ <label for="new-creator-phone">Mobile (optional)</label><input id="new-creator-phone" name="phone" type="tel" maxlength="25">
+ <label for="new-creator-password">Password</label><input id="new-creator-password" name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
+ <label for="new-creator-confirm">Confirm password</label><input id="new-creator-confirm" name="confirmPassword" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
+ <p class="error" id="create-profile-error" role="alert"></p><button class="btn" type="submit">Create ID</button></form><p id="create-profile-result" role="status"></p></section>`;
+ $('#admin-create-form').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;$('#create-profile-error').textContent='';$('#create-profile-result').textContent='';try{
+  const result=await api('/admin/creators',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+  event.target.reset();const output=$('#create-profile-result');output.textContent='Created @'+result.username+' · Bio link ';
+  const link=document.createElement('a');link.href=result.bioPath;link.textContent=location.origin+result.bioPath;link.target='_blank';link.rel='noopener';output.append(link);
+  adminData=await api('/admin/data');
+ }catch(error){$('#create-profile-error').textContent=error.message}finally{button.disabled=false}};
 }
