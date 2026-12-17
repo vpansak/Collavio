@@ -63,7 +63,8 @@ async function createApp() {
     limit: '1mb'
   }));
   app.use(cookieParser());
-  require('./workspace-reset').installWorkspaceReset(app,db);
+
+
   app.use('/api', rateLimit({
     windowMs: 60000,
     limit: 200
