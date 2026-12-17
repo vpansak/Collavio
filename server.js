@@ -61,6 +61,7 @@ async function createApp() {
   app.use(cookieParser());
 
 
+  app.use('/api', (req,res,next)=>{res.set('Cache-Control','no-store');next()});
   app.use('/api', rateLimit({
     windowMs: 60000,
     limit: 200

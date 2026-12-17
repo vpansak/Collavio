@@ -31,7 +31,7 @@ footer = function() { return bottom(); };
 
 function authScreen(signup = false, error = '') {
   authSignup=signup;
-  $('#app').innerHTML=header()+`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button>${signup?'':`<p class="auth-divider">or log in with email and password</p><form id="creator-password-login"><label for="login-identifier">Instagram ID or email</label><input id="login-identifier" name="identifier" required autocomplete="username" maxlength="254"><label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form>`}<p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`+footer();
+  $('#app').innerHTML=`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button>${signup?'':`<p class="auth-divider">or log in with email and password</p><form id="creator-password-login"><label for="login-identifier">Instagram ID or email</label><input id="login-identifier" name="identifier" required autocomplete="username" maxlength="254"><label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form>`}<p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`;
   $('#auth-switch').onclick=()=>authScreen(!signup);
   if(!signup) $('#creator-password-login').onsubmit=async event=>{
     event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
@@ -45,7 +45,7 @@ function authScreen(signup = false, error = '') {
   };
 }
 
-login = function(){closeModal();history.replaceState(null,'','/#dashboard');authScreen(false)};
+login = function(){closeModal();history.replaceState(null,'','/#login');authScreen(false)};
 accountEntry = login;
 register = function(){closeModal();authScreen(true)};
 
@@ -120,7 +120,7 @@ function openSettings() {
   modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button><button class="btn secondary" id="settings-help">Need help</button><button class="btn secondary" id="settings-logout">Log out</button></div>`);
   $('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
   $('#settings-help').onclick=()=>modal('<h2>Need help?</h2><p>Support options will be available here.</p>');
-  $('#settings-logout').onclick=async()=>{try{await api('/logout',{method:'POST'});user=null;saved=[];setupValues={};setupStep=0;authEmail='';closeModal();history.replaceState(null,'','/#dashboard');authScreen()}catch(error){toast(error.message)}};
+  $('#settings-logout').onclick=()=>logout();
 }
 
 dashboard = async function() {
@@ -275,3 +275,51 @@ async function creatorPostsPage(uid){
  creatorGridObserver=new ResizeObserver(entries=>entries.forEach(({target,contentRect})=>target.style.setProperty('--preview-scale',contentRect.width/320)));
  document.querySelectorAll('.creator-post-tile').forEach(tile=>creatorGridObserver.observe(tile));
 }
+
+const signedOutKey='creomela-signed-out';
+function markSignedOut(){
+ try{sessionStorage.setItem(signedOutKey,'1');localStorage.setItem(signedOutKey,String(Date.now()))}catch{}
+}
+function signedOut(){try{return sessionStorage.getItem(signedOutKey)==='1'}catch{return false}}
+const refreshAuthenticatedSession=refreshSession;
+refreshSession=async function(){
+ await refreshAuthenticatedSession();
+ if(user){try{sessionStorage.removeItem(signedOutKey)}catch{}}
+};
+async function endAllSessions(){
+ await api('/admin/logout',{method:'POST'});
+ await api('/logout',{method:'POST'});
+ markSignedOut();
+ user=null;saved=[];dashboardData=null;setupValues={};setupStep=0;authEmail='';
+ closeModal();
+}
+logout=async function(){
+ try{await endAllSessions();location.replace('/#login')}catch(error){toast(error.message)}
+};
+const customerRouteWithNavigation=route;
+route=async function(){
+ if(location.pathname==='/' && (location.hash==='#login' || (signedOut()&&!user&&!location.hash.startsWith('#auth-error=')))){
+  if(location.hash!=='#login')history.replaceState(null,'','/#login');
+  return authScreen(false);
+ }
+ return customerRouteWithNavigation();
+};
+window.addEventListener('pagehide',()=>{
+ if(user||location.pathname==='/admin'){
+  $('#app').innerHTML='';closeModal();
+ }
+});
+window.addEventListener('pageshow',async event=>{
+ if(!event.persisted)return;
+ user=null;saved=[];dashboardData=null;
+ try{
+  if(location.pathname!=='/admin')await refreshSession();
+  await route();
+ }catch{authScreen(false)}
+});
+window.addEventListener('storage',event=>{
+ if(event.key!==signedOutKey||!event.newValue)return;
+ try{sessionStorage.setItem(signedOutKey,'1')}catch{}
+ user=null;saved=[];dashboardData=null;closeModal();
+ location.replace(location.pathname==='/admin'?'/admin':'/#login');
+});

@@ -97,7 +97,7 @@ async function adminSettings(){
  const settings=await api('/admin/settings');
  $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Admin account</h2><p>${esc(settings.email)}</p><p class="tiny">Admin access · ${settings.approvedAccountCount} registered accounts</p><a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" class="text-button">Manage Google account security ↗</a><form id="admin-settings-form"><label for="admin-whatsapp">Inquiry WhatsApp number</label><input id="admin-whatsapp" type="tel" value="${esc(settings.whatsappNumber)}" required><p class="tiny">Include the country calling code. Saved inquiries open a WhatsApp draft to this number.</p><p class="error" id="admin-settings-error"></p><button class="btn" type="submit">Save number</button></form><button class="btn secondary" id="admin-logout">Log out</button></section>`;
  $('#admin-settings-form').onsubmit=async event=>{event.preventDefault();try{await api('/admin/settings',{method:'PATCH',body:JSON.stringify({whatsappNumber:$('#admin-whatsapp').value})});toast('WhatsApp number updated.')}catch(error){$('#admin-settings-error').textContent=error.message}};
- $('#admin-logout').onclick=async()=>{await api('/admin/logout',{method:'POST'});adminUser=null;adminData=null;clearInterval(adminTimer);adminLogin()};
+ $('#admin-logout').onclick=async()=>{try{await endAllSessions();adminUser=null;adminData=null;clearInterval(adminTimer);location.replace('/admin')}catch(error){toast(error.message)}};
 }
 async function renderAdminContent(){
  const tab=adminTab();const content=$('#admin-content');if(!content||!adminData)return;
