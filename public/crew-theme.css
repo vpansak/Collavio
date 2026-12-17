@@ -68,3 +68,18 @@ body{background:radial-gradient(ellipse at 100% 0,#e9eef9 0,transparent 45rem),r
 .admin-stats section{background:linear-gradient(145deg,#fff,#fffbf5)}.admin-table th:first-child{border-top-left-radius:9px}.admin-table th:last-child{border-top-right-radius:9px}
 @media(max-width:800px){.app-navigation{background:linear-gradient(110deg,#172c48,#12233b)}.post-author{padding:15px 16px}.home-feed .social-post{box-shadow:none}.category-tile{padding:20px 16px;min-height:112px}.category-tile h3{font-size:16px}.account-card{box-shadow:0 10px 30px #172a4608}.creator-posts-page>.profile-summary{padding:20px 16px;margin-bottom:24px;gap:14px}.creator-name-row h1{font-size:22px}.creator-posts-page>.profile-summary .profile-photo{width:64px;height:64px}.creator-post-tile{border-radius:5px}.post-actions .btn{padding:9px 18px}}
 @media(prefers-reduced-motion:reduce){.app-navigation a,.creator-post-tile>button{transition:none}}
+
+.app-navigation .nav-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:inherit;line-height:1}
+.app-navigation .nav-icon svg{display:block;width:24px;height:24px}
+.app-navigation a[aria-current=page] .nav-icon{background:#ffffff24;color:#fff}
+.app-navigation a:focus-visible{outline:2px solid #ffc38d;outline-offset:2px}
+@media(max-width:800px){
+ .app-navigation{height:calc(76px + env(safe-area-inset-bottom));padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:5px}
+ .app-navigation a{gap:3px;padding:5px 2px;border-radius:13px;color:#c8d4e5}
+ .app-navigation .nav-icon{width:34px;height:32px;border-radius:10px}
+ .app-navigation .nav-icon svg{width:23px;height:23px}
+ .app-navigation a b{font-size:11px;font-weight:600;letter-spacing:.01em}
+ .app-navigation a[aria-current=page]{color:#fff;background:#b64e1b;box-shadow:inset 0 1px 0 #ffffff30}
+ .app-navigation a[aria-current=page] .nav-icon{background:#ffffff22}
+ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+}

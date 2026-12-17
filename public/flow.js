@@ -23,9 +23,18 @@ let setupValues = {}, setupStep = 0, authEmail = '', authSignup = false, setupEd
 header = function() {
   return `<header class="app-top"><a class="logo" href="#"><span class="brandmark" aria-hidden="true">CM</span><span class="wordmark">CreoMela</span></a></header>`;
 };
+const navigationIcons={
+ home:'<path d="M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"/><path d="M9 21v-7h6v7"/>',
+ explore:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/>',
+ categories:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.7"/>',
+ dashboard:'<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.5-4.1 3.4-6.5 7.5-6.5s7 2.4 7.5 6.5"/>'
+};
 bottom = function() {
-  const current = location.hash;
-  return `<nav class="app-navigation" aria-label="Main navigation">${[['','⌂','Home'],['explore','⌕','Search'],['categories','▦','Category'],['dashboard','♙','Profile']].map(([hash,icon,label])=>`<a href="#${hash}" ${hash==='explore'?'onclick="discoverySource=\'search\';category=\'\';query=\'\'"':''} ${current==='#'+hash || (hash==='dashboard' && current==='#onboarding') || (!hash && !current)?'aria-current="page"':''}><span aria-hidden="true">${icon}</span><b>${label}</b></a>`).join('')}</nav>`;
+ const current=location.hash;
+ return `<nav class="app-navigation" aria-label="Main navigation">${[['','home','Home'],['explore','explore','Search'],['categories','categories','Category'],['dashboard','dashboard','Profile']].map(([hash,icon,label])=>{
+  const active=current==='#'+hash || (hash==='dashboard'&&current==='#onboarding') || (!hash&&!current);
+  return `<a href="#${hash}" ${hash==='explore'?'onclick="discoverySource=&#39;search&#39;;category=&#39;&#39;;query=&#39;&#39;"':''} ${active?'aria-current="page"':''}><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${navigationIcons[icon]}</svg></span><b>${label}</b></a>`;
+ }).join('')}</nav>`;
 };
 footer = function() { return bottom(); };
 
