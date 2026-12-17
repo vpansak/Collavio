@@ -54,8 +54,8 @@ function adminEditCreator(u){
  <label>City</label><input name="city" maxlength="120" value="${esc(u.profile.city||'')}">
  <label>Category</label><input name="category" maxlength="80" value="${esc(u.profile.category||'Lifestyle')}">
  <label>About</label><textarea name="about" maxlength="2000">${esc(u.profile.about||'')}</textarea>
- <label>New password (optional)</label><input name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password">
- <label>Confirm new password</label><input name="confirmPassword" type="password" minlength="10" maxlength="72" autocomplete="new-password">
+ <label>New password (optional)</label><span class="admin-password-field"><input name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password"><button type="button" class="admin-password-toggle" aria-label="Show password" aria-pressed="false" onclick="toggleAdminPassword(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m4 4 16 16"/></svg></button></span>
+ <label>Confirm new password</label><span class="admin-password-field"><input name="confirmPassword" type="password" minlength="10" maxlength="72" autocomplete="new-password"><button type="button" class="admin-password-toggle" aria-label="Show password" aria-pressed="false" onclick="toggleAdminPassword(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m4 4 16 16"/></svg></button></span>
  <p class="tiny">Changing the email disconnects the previous Google login and signs the creator out.</p>
  <p class="error" id="managed-edit-error" role="alert"></p><button class="btn" type="submit">Save changes</button></form>`,true);
  $('#admin-edit-form').onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector('button');b.disabled=true;try{
@@ -178,8 +178,8 @@ function adminCreateProfile(){
  <label for="new-creator-instagram">Instagram ID</label><input id="new-creator-instagram" name="instagram" required maxlength="300" placeholder="@creator">
  <label for="new-creator-email">Email (optional)</label><input id="new-creator-email" name="email" type="email" maxlength="254" autocomplete="off">
  <label for="new-creator-phone">Mobile (optional)</label><input id="new-creator-phone" name="phone" type="tel" maxlength="25">
- <label for="new-creator-password">Password</label><input id="new-creator-password" name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
- <label for="new-creator-confirm">Confirm password</label><input id="new-creator-confirm" name="confirmPassword" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
+ <label for="new-creator-password">Password</label><span class="admin-password-field"><input id="new-creator-password" name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password"><button type="button" class="admin-password-toggle" aria-label="Show password" aria-pressed="false" onclick="toggleAdminPassword(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m4 4 16 16"/></svg></button></span>
+ <label for="new-creator-confirm">Confirm password</label><span class="admin-password-field"><input id="new-creator-confirm" name="confirmPassword" type="password" required minlength="10" maxlength="72" autocomplete="new-password"><button type="button" class="admin-password-toggle" aria-label="Show password" aria-pressed="false" onclick="toggleAdminPassword(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m4 4 16 16"/></svg></button></span>
  <p class="error" id="create-profile-error" role="alert"></p><button class="btn" type="submit">Create ID</button></form><p id="create-profile-result" role="status"></p></section>`;
  $('#admin-create-form').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;$('#create-profile-error').textContent='';$('#create-profile-result').textContent='';try{
   const result=await api('/admin/creators',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
@@ -213,3 +213,5 @@ function managedPostThumbnail(post){
  }
  return media?'<span class="managed-thumb" aria-label="Post preview">'+media+'</span>':'<span class="managed-thumb managed-thumb-empty" aria-label="Preview unavailable">▷</span>';
 }
+
+function toggleAdminPassword(button){const input=button.previousElementSibling;const show=input.type==='password';input.type=show?'text':'password';button.setAttribute('aria-pressed',String(show));button.setAttribute('aria-label',show?'Hide password':'Show password')}
