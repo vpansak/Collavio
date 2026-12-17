@@ -35,7 +35,8 @@ async function installGoogleAuth(app, db, {
     };
   };
   app.get('/api/auth/providers', (req, res) => res.json({
-    google: !!config()
+    google: !!config(),
+    instagram: !!require('./instagram-auth').instagramConfig()
   }));
   app.get('/api/auth/google', async (req, res) => {
     const settings = config();
