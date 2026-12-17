@@ -8,7 +8,11 @@ function parameters(sql) {
   return sql.replace(/\?/g, () => '$' + (++index));
 }
 function createDatabase() {
-  if (!process.env.DATABASE_URL) {
+  // Supabase is the live database. Previews must use an isolated DATABASE_URL.
+  const connectionString = process.env.VERCEL_ENV === 'production'
+    ? process.env.POSTGRES_URL
+    : process.env.DATABASE_URL;
+  if (!connectionString) {
     if (process.env.VERCEL || process.env.NODE_ENV === 'production') throw Error('DATABASE_URL is required in production; local storage is not persistent on Vercel.');
     fs.mkdirSync('data', { recursive: true });
     const { DatabaseSync } = require('node:sqlite');
@@ -27,7 +31,7 @@ function createDatabase() {
     };
   }
   const { Pool } = require('pg');
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 10000, connectionTimeoutMillis: 15000 });
+  const pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 10000, connectionTimeoutMillis: 15000 });
   if (process.env.VERCEL) require('@vercel/functions').attachDatabasePool(pool);
   const context = new AsyncLocalStorage();
   const query = (sql, values) => (context.getStore() || pool).query(sql, values);
