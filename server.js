@@ -16,10 +16,6 @@ async function createApp() {
     one = async (s, ...p) => await db.prepare(s).get(...p),
     run = async (s, ...p) => await db.prepare(s).run(...p);
   const demo = process.env.DEMO_MODE !== 'false' && process.env.NODE_ENV !== 'production' && !process.env.VERCEL;
-  if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD && !(await one("SELECT id FROM users WHERE role='admin'"))) {
-    if (process.env.ADMIN_PASSWORD.length < 12) throw Error('ADMIN_PASSWORD needs 12 or more characters');
-    await run('INSERT INTO users(id,name,email,password,role,status) VALUES(?,?,?,?,?,?)', id(), 'Studio Admin', process.env.ADMIN_EMAIL.toLowerCase(), bcrypt.hashSync(process.env.ADMIN_PASSWORD, 12), 'admin', 'approved');
-  }
   if (demo && !(await one('SELECT id FROM users LIMIT 1'))) {
     const pass = bcrypt.hashSync('DemoPass123!', 12);
     for (const [uid, name, email, role] of [['admin', 'Studio Admin', 'admin@collab.studio', 'admin'], ['brand', 'The Good Company', 'brand@collab.studio', 'brand']]) await run('INSERT INTO users(id,name,email,password,role,status) VALUES(?,?,?,?,?,?)', uid, name, email, pass, role, 'approved');

@@ -11,7 +11,7 @@ async function saveAdminScope(db,hash,userId,identity,expires,{allows=isAdminEma
 async function scopedUser(db,user,hash,{demo=false,allows=isAdminEmail}={}) {
  let verified=false;
  const row=await db.prepare('SELECT value FROM platform_settings WHERE key=?').get(scopeKey(hash));
- if(row){try{const proof=JSON.parse(row.value);verified=proof.userId===user.id && proof.email===normalize(user.email) && allows(proof.email) && typeof proof.subject==='string' && !!proof.subject && proof.expires>Date.now()}catch{}}
+ if(row){try{const proof=JSON.parse(row.value);verified=proof.userId===user.id && proof.email===normalize(user.email) && allows(proof.email) && typeof proof.subject==='string' && !!proof.subject && !proof.subject.startsWith('password:') && proof.expires>Date.now()}catch{}}
  const access=verified || (demo&&user.role==='admin');
  return {...user,accountRole:user.role,adminAccess:access,adminEligible:allows(user.email),role:access?'admin':user.role==='admin'?'restricted':user.role};
 }
