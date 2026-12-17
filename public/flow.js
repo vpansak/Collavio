@@ -40,11 +40,16 @@ footer = function() { return bottom(); };
 
 function authScreen(signup = false, error = '') {
   authSignup=signup;
-  $('#app').innerHTML=`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button>${signup?'':`<p class="auth-divider">or log in with email and password</p><form id="creator-password-login"><label for="login-identifier">Instagram ID or email</label><input id="login-identifier" name="identifier" required autocomplete="username" maxlength="254"><label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form>`}<p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`;
+  $('#app').innerHTML=`<main class="account-page"><section class="account-card"><span class="account-symbol">CM</span><h1>${signup?'Create your creator account':'Log in to CreoMela'}</h1><p>${signup?'Continue with Google, then complete your creator profile.':'Your creators, your stories, your community.'}</p><button class="btn google-button" id="google-continue"><span aria-hidden="true">G</span> Continue with Google</button><button class="btn secondary instagram-login" id="instagram-continue">Continue with Instagram</button>${signup?'':`<p class="auth-divider">or log in with email and password</p><form id="creator-password-login"><label for="login-identifier">Instagram ID or email</label><input id="login-identifier" name="identifier" required autocomplete="username" maxlength="254"><label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="72"><button class="btn" type="submit">Log in with email & password</button></form>`}<p class="error" id="form-error" role="alert">${esc(error)}</p><p class="auth-switch">${signup?'Already have an account?':'Don’t have an account?'} <button id="auth-switch">${signup?'Log in':'Create account'}</button></p></section></main>`;
   $('#auth-switch').onclick=()=>authScreen(!signup);
   if(!signup) $('#creator-password-login').onsubmit=async event=>{
     event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
     try{await api('/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});await refreshSession();location.hash='dashboard';await dashboard()}
+    catch(error){$('#form-error').textContent=error.message;button.disabled=false}
+  };
+  $('#instagram-continue').onclick=async()=>{
+    const button=$('#instagram-continue');button.disabled=true;
+    try{const providers=await api('/auth/providers');if(!providers.instagram)throw Error('Instagram login is not configured yet.');location.assign('/api/auth/instagram')}
     catch(error){$('#form-error').textContent=error.message;button.disabled=false}
   };
   $('#google-continue').onclick=async()=>{
@@ -126,8 +131,9 @@ function changeProfilePhoto() {
 }
 function openSettings() {
   if(!user)return authScreen();
-  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button><button class="btn secondary" id="settings-help">Need help</button><button class="btn secondary" id="settings-logout">Log out</button></div>`);
+  modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button>${user.role==='creator'?'<button class="btn secondary" id="connect-instagram">Connect Instagram</button>':''}<button class="btn secondary" id="settings-help">Need help</button><button class="btn secondary" id="settings-logout">Log out</button></div>`);
   $('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
+  if($('#connect-instagram'))$('#connect-instagram').onclick=async()=>{try{const result=await api('/auth/instagram/link',{method:'POST'});location.assign(result.url)}catch(error){toast(error.message)}};
   $('#settings-help').onclick=()=>modal('<h2>Need help?</h2><p>Support options will be available here.</p>');
   $('#settings-logout').onclick=()=>logout();
 }
@@ -250,7 +256,7 @@ route = async function() {
         modal(`<h2>Account already created</h2><p>${business?'You are already registered as a business. Businesses can send requirements without an account.':'You are already registered as a creator. Log in with Google to open your existing profile.'}</p><button class="btn" id="registered-account-action">${business?'Send a requirement':'Log in'}</button>`);
         $('#registered-account-action').onclick=()=>{closeModal();if(business){location.hash='categories';categoryPage()}else authScreen(false)};return;
       }
-      const messages={'account-exists':'Your account already exists. Continue with Google to log in.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};
+      const messages={'instagram-not-configured':'Instagram login is not configured yet.','instagram-existing':'This username already has an account. Log in with your existing password and connect Instagram in Settings.','instagram-conflict':'Instagram could not be linked to this account.','instagram-cancelled':'Instagram login was cancelled.','instagram-failed':'Instagram login failed. Please try again.','account-exists':'Your account already exists. Continue with Google to log in.','inactive-account':'This account is not active.','cancelled':'Google sign-in was cancelled.','not-configured':'Google sign-in is temporarily unavailable.'};
       return authScreen(false,messages[code]||'Google sign-in could not be completed. Please try again.');
     }
     if(location.hash.startsWith('#creator/'))return creatorPostsPage(decodeURIComponent(location.hash.slice(9)));

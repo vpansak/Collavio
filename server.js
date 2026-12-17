@@ -110,6 +110,7 @@ async function createApp() {
   await require('./google-auth').installGoogleAuth(app, db, {
     createSession
   });
+  require('./instagram-auth').installInstagramAuth(app,db,{createSession,auth});
   app.get('/api/admin/session',(req,res)=>res.json({user:req.user?.adminAccess&&!['blocked','rejected'].includes(req.user.status)?req.user:null}));
   const adminLogout=(req,res)=>require('./session-access').logoutSession(db,req,res,{administrative:true});
   app.post('/api/admin/logout',adminLogout);
