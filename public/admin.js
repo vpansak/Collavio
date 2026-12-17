@@ -27,7 +27,62 @@ function adminUserDetail(id){
  const u=adminData.users.find(u=>u.id===id);if(!u)return;
  const labels={contactEmail:'Contact email',phone:'Calling number',whatsapp:'WhatsApp number',countryName:'Country',stateName:'State',city:'City',age:'Age',dob:'Date of birth',instagramUrl:'Instagram',instagramFollowers:'Instagram followers',youtubeUrl:'YouTube',youtubeSubscribers:'Subscribers',facebookUrl:'Facebook',facebookFollowers:'Facebook followers',website:'Website',businessCategory:'Brand category',about:'About'};
  const inquiries=adminData.inquiries.filter(i=>u.role==='creator'?i.creatorId===u.id:i.brandId===u.id);
- modal(`<div class="eyebrow">USER DETAILS</div><h2>${esc(u.name)}</h2><dl class="admin-details">${[['Email',u.email],['Role',u.role],['Status',u.status],['Username',u.handle],['Received inquiries',u.receivedInquiries],['Sent from account',u.submittedInquiries],...Object.entries(u.profile).map(([k,v])=>[labels[k]||k,v])].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v??'—')}</dd>`).join('')}</dl><h3>All inquiries (${inquiries.length})</h3>${inquiryTable(inquiries)}`,true);wireAdminTables();
+ const path='/'+encodeURIComponent(u.handle||'');
+ modal(`<div class="eyebrow">USER DETAILS</div><h2>${esc(u.name)}</h2><dl class="admin-details">${[['Email',u.email||'Not added'],['Role',u.role],['Status',u.status],['Username',u.handle],['Received inquiries',u.receivedInquiries],['Sent from account',u.submittedInquiries],...Object.entries(u.profile).map(([k,v])=>[labels[k]||k,v])].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v??'—')}</dd>`).join('')}</dl>
+ ${u.role==='creator'?`<section class="admin-panel"><h3>Influencer management</h3><p>Bio link <a href="${esc(path)}" target="_blank" rel="noopener">${esc(location.origin+path)}</a></p><button class="btn secondary" id="admin-edit-creator">Edit profile</button>
+ <form id="admin-photo-form" class="managed-form"><label>Profile photo (up to 3 MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><button class="btn secondary" type="submit">Update photo</button></form><h3>Posts</h3><button class="btn" id="admin-add-post">Add post</button><div id="admin-post-form-wrap" hidden></div><div id="admin-post-list" data-creator="${esc(id)}">Loading posts…</div><p class="error" id="admin-post-error" role="alert"></p></section>`:''}
+ <h3>All inquiries (${inquiries.length})</h3>${inquiryTable(inquiries)}`,true);wireAdminTables();
+ if(u.role==='creator'){
+  $('#admin-edit-creator').onclick=()=>adminEditCreator(u);
+  $('#admin-photo-form').onsubmit=async event=>{
+   event.preventDefault();const form=event.target;try{
+    const response=await fetch('/api/admin/creators/'+encodeURIComponent(id)+'/photo',{method:'POST',body:new FormData(form)});
+    const result=await response.json();if(!response.ok)throw Error(result.error||'Photo upload failed.');
+    form.reset();toast('Profile photo updated.');
+   }catch(error){$('#admin-post-error').textContent=error.message}
+  };
+  $('#admin-add-post').onclick=()=>adminPostForm(id);
+  loadManagedPosts(id);
+ }
+}
+function adminEditCreator(u){
+ modal(`<div class="eyebrow">INFLUENCER PROFILE</div><h2>Edit profile</h2><form id="admin-edit-form" class="managed-form">
+ <label>Name</label><input name="name" required maxlength="120" value="${esc(u.name)}">
+ <label>Instagram ID or profile link</label><input name="instagram" required value="${esc(u.profile.instagramUrl||u.handle)}">
+ <label>Email (optional)</label><input name="email" type="email" value="${esc(u.email||'')}">
+ <label>Mobile (optional)</label><input name="phone" type="tel" value="${esc(u.profile.phone||'')}">
+ <label>WhatsApp (optional)</label><input name="whatsapp" type="tel" value="${esc(u.profile.whatsapp||'')}">
+ <label>City</label><input name="city" maxlength="120" value="${esc(u.profile.city||'')}">
+ <label>Category</label><input name="category" maxlength="80" value="${esc(u.profile.category||'Lifestyle')}">
+ <label>About</label><textarea name="about" maxlength="2000">${esc(u.profile.about||'')}</textarea>
+ <label>New password (optional)</label><input name="password" type="password" minlength="10" maxlength="72" autocomplete="new-password">
+ <label>Confirm new password</label><input name="confirmPassword" type="password" minlength="10" maxlength="72" autocomplete="new-password">
+ <p class="tiny">Changing the email disconnects the previous Google login and signs the creator out.</p>
+ <p class="error" id="managed-edit-error" role="alert"></p><button class="btn" type="submit">Save changes</button></form>`,true);
+ $('#admin-edit-form').onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector('button');b.disabled=true;try{
+  await api('/admin/creators/'+encodeURIComponent(u.id),{method:'PATCH',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+  adminData=await api('/admin/data');adminUserDetail(u.id);toast('Profile updated.');
+ }catch(error){$('#managed-edit-error').textContent=error.message;b.disabled=false}};
+}
+async function loadManagedPosts(id){
+ const list=$('#admin-post-list');if(!list||list.dataset.creator!==id)return;
+ try{
+  const posts=await api('/admin/creators/'+encodeURIComponent(id)+'/posts');if(!list.isConnected)return;
+  list.innerHTML=posts.length?posts.map(p=>`<article class="managed-post"><div><b>${esc(p.type)}</b><p>${esc(p.url)}</p></div><button class="btn secondary" data-delete-post="${esc(p.id)}">Delete</button></article>`).join(''):'<p>No posts yet.</p>';
+  list.querySelectorAll('[data-delete-post]').forEach(b=>b.onclick=async()=>{
+   if(!confirm('Delete this post?'))return;b.disabled=true;
+   try{await api('/admin/creators/'+encodeURIComponent(id)+'/posts/'+encodeURIComponent(b.dataset.deletePost),{method:'DELETE'});await loadManagedPosts(id);toast('Post deleted.')}
+   catch(error){$('#admin-post-error').textContent=error.message;b.disabled=false}
+  });
+ }catch(error){if(list.isConnected)list.textContent=error.message}
+}
+function adminPostForm(id){
+ const wrap=$('#admin-post-form-wrap');wrap.hidden=false;
+ wrap.innerHTML=`<form id="managed-post-form" class="managed-form"><label>Platform</label><select name="platform">${['Direct video','Instagram','YouTube','Facebook','Google Drive'].map(p=>`<option>${p}</option>`).join('')}</select><label>Video link</label><input name="url" type="url" required placeholder="https://"><p class="error" id="managed-post-error" role="alert"></p><button class="btn" type="submit">Publish post</button></form>`;
+ $('#managed-post-form').onsubmit=async event=>{event.preventDefault();const b=event.target.querySelector('button');b.disabled=true;try{
+  await api('/admin/creators/'+encodeURIComponent(id)+'/posts',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+  wrap.hidden=true;wrap.innerHTML='';await loadManagedPosts(id);toast('Post published.');
+ }catch(error){$('#managed-post-error').textContent=error.message;b.disabled=false}};
 }
 function csvCell(value){let s=String(value??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function downloadAdminCsv(rows,name){const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -77,7 +132,7 @@ async function adminFailure(error){
 async function loadAdminData(){adminData=await api('/admin/data');await renderAdminContent()}
 async function adminWorkspace(){
  clearInterval(adminTimer);document.body.classList.remove('public-creator-view');document.body.classList.add('admin-view');
- const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',create:'Create profile',settings:'Settings'};
+ const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',create:'Create influencer',settings:'Settings'};
  $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['create','＋'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
  $('#admin-refresh').onclick=()=>loadAdminData().catch(adminFailure);
  $('#admin-back-site').onclick=()=>location.assign('/');
@@ -120,12 +175,18 @@ function renderAdminLeads(){
 }
 
 function adminCreateProfile(){
- $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Create creator profile</h2><p>Create a creator login. Share the email or username and initial password securely with the creator. They can complete their profile after logging in.</p>
- <form id="admin-create-form"><label for="new-creator-name">Full name</label><input id="new-creator-name" name="name" required maxlength="120" autocomplete="off">
- <label for="new-creator-email">Email</label><input id="new-creator-email" name="email" type="email" required maxlength="254" autocomplete="off">
- <label for="new-creator-instagram">Instagram username or profile link</label><input id="new-creator-instagram" name="instagram" required maxlength="300" placeholder="@creator">
- <label for="new-creator-username">Login username (optional)</label><input id="new-creator-username" name="username" maxlength="30" placeholder="Defaults to Instagram username" autocomplete="off">
- <label for="new-creator-password">Initial password</label><input id="new-creator-password" name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
- <p class="tiny">Use at least 10 characters. Passwords are stored as hashes.</p><p class="error" id="create-profile-error" role="alert"></p><button class="btn" type="submit">Create profile</button></form><p id="create-profile-result" role="status"></p></section>`;
- $('#admin-create-form').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;$('#create-profile-error').textContent='';$('#create-profile-result').textContent='';try{const result=await api('/admin/creators',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});event.target.reset();$('#create-profile-result').textContent='Creator account created for @'+result.username+'. Share the login details securely.';await loadAdminData()}catch(error){$('#create-profile-error').textContent=error.message}finally{button.disabled=false}};
+ $('#admin-content').innerHTML=`<section class="admin-panel settings-panel"><h2>Create influencer</h2><p>Create an influencer ID and share their login details securely.</p>
+ <form id="admin-create-form"><label for="new-creator-name">Influencer name</label><input id="new-creator-name" name="name" required maxlength="120" autocomplete="off">
+ <label for="new-creator-instagram">Instagram ID</label><input id="new-creator-instagram" name="instagram" required maxlength="300" placeholder="@creator">
+ <label for="new-creator-email">Email (optional)</label><input id="new-creator-email" name="email" type="email" maxlength="254" autocomplete="off">
+ <label for="new-creator-phone">Mobile (optional)</label><input id="new-creator-phone" name="phone" type="tel" maxlength="25">
+ <label for="new-creator-password">Password</label><input id="new-creator-password" name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
+ <label for="new-creator-confirm">Confirm password</label><input id="new-creator-confirm" name="confirmPassword" type="password" required minlength="10" maxlength="72" autocomplete="new-password">
+ <p class="error" id="create-profile-error" role="alert"></p><button class="btn" type="submit">Create ID</button></form><p id="create-profile-result" role="status"></p></section>`;
+ $('#admin-create-form').onsubmit=async event=>{event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;$('#create-profile-error').textContent='';$('#create-profile-result').textContent='';try{
+  const result=await api('/admin/creators',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
+  event.target.reset();const output=$('#create-profile-result');output.textContent='Created @'+result.username+' · Bio link ';
+  const link=document.createElement('a');link.href=result.bioPath;link.textContent=location.origin+result.bioPath;link.target='_blank';link.rel='noopener';output.append(link);
+  adminData=await api('/admin/data');
+ }catch(error){$('#create-profile-error').textContent=error.message}finally{button.disabled=false}};
 }

@@ -14,12 +14,15 @@ function normalizeEmail(value) {
 function validateCreator(input={}) {
   const name=typeof input.name==='string'?input.name.trim():'';
   if(!name||name.length>120)throw Error('Enter a full name of up to 120 characters.');
-  const email=normalizeEmail(input.email);
-  if(isAdminEmail(email))throw Error('This email is reserved for administrative access.');
+  const email=String(input.email||'').trim()?normalizeEmail(input.email):null;
+  if(email&&isAdminEmail(email))throw Error('This email is reserved for administrative access.');
   const instagram=instagramProfile(input.instagram);
-  const {handle,username}=profileUsername(input.username,instagram.handle);
+  const {handle,username}=profileUsername('',instagram.handle);
+  const phone=String(input.phone||'').trim();
+  if(phone&&!/^\+?[\d\s()-]{7,25}$/.test(phone))throw Error('Enter a valid mobile number.');
+  if(input.password!==input.confirmPassword)throw Error('Passwords do not match.');
   if(!validPassword(input.password))throw Error('Use a password of at least 10 characters and at most 72 UTF-8 bytes.');
-  return {name,email,handle,username,instagramUrl:instagram.instagramUrl,password:input.password};
+  return {name,email,handle,username,phone,instagramUrl:instagram.instagramUrl,password:input.password};
 }
 async function findCreatorLogin(db,identifier) {
   if(typeof identifier!=='string')return null;
@@ -27,6 +30,8 @@ async function findCreatorLogin(db,identifier) {
   if(!key||key.length>254)return null;
   if(key.includes('@')&&!key.startsWith('@'))return await db.prepare("SELECT * FROM users WHERE lower(email)=? AND role IN ('creator','brand')").get(key);
   const handle=key.replace(/^@/,'');
+  const mapped=await require('./influencer-management').instagramOwner(db,handle);
+  if(mapped)return await db.prepare("SELECT * FROM users WHERE id=? AND role='creator'").get(mapped);
   return await db.prepare("SELECT u.* FROM users u JOIN creator_profiles c ON c.id=u.id WHERE lower(c.handle)=? AND u.role='creator'").get(handle);
 }
 function installManagedAccounts(app,db,auth) {
@@ -34,26 +39,7 @@ function installManagedAccounts(app,db,auth) {
   const {rateLimit}=require('express-rate-limit');
   const loginLimit=rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Too many login attempts. Try again later.'}});
   const secure=process.env.NODE_ENV==='production'||!!process.env.VERCEL;
-  app.post('/api/admin/creators',auth(['admin']),async(req,res)=>{
-    let data;try{data=validateCreator(req.body)}catch(error){return res.status(400).json({error:error.message})}
-    const passwordHash=await bcrypt.hash(data.password,12);
-    try{
-      await db.transaction(async()=>{
-        if(db.dialect==='postgres')await db.exec("SELECT pg_advisory_xact_lock(74103821)");
-        if(await db.prepare('SELECT id FROM users WHERE lower(email)=?').get(data.email))throw Error('An account already exists with this email.');
-        if(await db.prepare('SELECT id FROM creator_profiles WHERE lower(handle)=?').get(data.handle))throw Error('That username is already registered.');
-        const id=crypto.randomUUID();
-        const details={authProvider:'password',emailVerified:false,onboardingRequired:true,username:data.username||data.handle,instagramUrl:data.instagramUrl,contactEmail:data.email};
-        await db.prepare("INSERT INTO users(id,name,email,password,role,status,details) VALUES(?,?,?,?,'creator','approved',?)").run(id,data.name,data.email,passwordHash,JSON.stringify(details));
-        await db.prepare("INSERT INTO creator_profiles(id,handle,city,category,followers,views,rating,engagement,about) VALUES(?,?,'','Lifestyle',0,0,0,0,'')").run(id,data.handle);
-      });
-    }catch(error){
-      if(['An account already exists with this email.','That username is already registered.'].includes(error.message))return res.status(409).json({error:error.message});
-      if(['23505','SQLITE_CONSTRAINT_UNIQUE'].includes(error.code))return res.status(409).json({error:'Email or username already exists.'});
-      throw error;
-    }
-    res.status(201).json({ok:true,username:data.handle});
-  });
+  require('./influencer-management').installInfluencerManagement(app,db,auth,{validateCreator,validPassword,normalizeEmail,bcrypt});
   const passwordKey=id=>'admin-password:'+id;
   app.post('/api/admin/password',auth(['admin']),async(req,res)=>{
     if(!isAdminEmail(req.user.email))return res.sendStatus(403);

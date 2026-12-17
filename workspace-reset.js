@@ -29,6 +29,7 @@ async function resetWorkspace(db,{authorized=false,allows=require('./admin-acces
   }
   for(const row of await db.prepare("SELECT key FROM platform_settings WHERE key LIKE 'admin-session:%'").all())if(!keptTokens.has(row.key.slice('admin-session:'.length)))await db.prepare('DELETE FROM platform_settings WHERE key=?').run(row.key);
   await db.prepare("DELETE FROM platform_settings WHERE key LIKE 'lead-visit:%'").run();
+  await db.prepare("DELETE FROM platform_settings WHERE key LIKE 'managed-instagram:%'").run();
   await db.prepare('DELETE FROM oauth_states').run();
   for(const table of tables)await db.prepare('DELETE FROM '+table).run();
   for(const user of users){

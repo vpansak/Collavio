@@ -5,3 +5,5 @@
 .lead-draft-details{grid-template-columns:minmax(0,1fr);gap:0}.lead-draft-details>div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;padding:10px 0;border-bottom:1px solid #f0f0f3;grid-column:1/-1}.lead-draft-details dt{margin:0}.lead-draft-details dd{margin:0}.admin-lead-card{box-shadow:none}.admin-lead-card>footer{line-height:1.8}@media(max-width:760px){.lead-draft-details>div{grid-template-columns:110px minmax(0,1fr);gap:10px}.lead-draft-details dd{font-size:13px}}
 
 .auth-divider{margin:16px 0;text-align:center;color:var(--muted,#667085);font-size:.9rem}.admin-login form,.settings-panel form{display:grid;gap:10px}.admin-login form .btn,.account-card #creator-password-login .btn{margin-top:10px;width:100%}.settings-panel form{margin:20px 0}.account-card #creator-password-login{display:grid;gap:8px}
+
+.managed-form{display:grid;gap:10px;margin:16px 0}.managed-post{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#ddd)}.managed-post p{overflow-wrap:anywhere;margin:4px 0}.managed-post>div{min-width:0}#create-profile-result a,.admin-panel a{overflow-wrap:anywhere}

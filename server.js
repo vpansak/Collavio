@@ -153,6 +153,7 @@ async function createApp() {
     if (await one('SELECT id FROM users WHERE email=?', b.email.toLowerCase())) return res.status(409).json({
       error: 'An account already exists with that email.'
     });
+    if (b.role === 'creator' && await require('./influencer-management').instagramOwner(db,String(b.handle||'').toLowerCase())) return res.status(409).json({error:'That username is already registered. Choose another username.'});
     if (b.role === 'creator' && (await one('SELECT id FROM creator_profiles WHERE lower(handle)=lower(?)', b.handle || ''))) return res.status(409).json({
       error: 'That username is already registered. Choose another username.'
     });
