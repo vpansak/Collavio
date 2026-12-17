@@ -2,3 +2,5 @@
 :root{--orange:#5b46e8}.brandmark{font-family:Manrope,sans-serif;font-size:12px;font-weight:800;transform:none}.bottom-nav button.active{color:#5b46e8}.social-feed #feed.grid{grid-template-columns:1fr}.social-feed .more-categories{margin-top:20px;grid-template-columns:repeat(2,minmax(0,1fr))}.social-feed h1{font-size:28px;letter-spacing:-.6px}.social-feed .searchbar{flex-wrap:wrap}.social-feed .search-input{min-width:160px}
 
 .logo .wordmark{white-space:nowrap}
+
+.post-action-buttons{display:flex;align-items:center;gap:8px}.post-profile-link{color:var(--cm-navy,#172a46);font-weight:700;overflow-wrap:anywhere;text-align:left;min-width:0}.post-profile-link:hover{text-decoration:underline}.post-actions{gap:10px}.post-action-buttons .btn{white-space:nowrap}
