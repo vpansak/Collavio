@@ -56,7 +56,7 @@ async function createApp() {
     });
   });
   app.use(express.json({
-    limit: '1mb'
+    limit: '2mb'
   }));
   app.use(cookieParser());
 
