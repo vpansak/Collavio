@@ -349,7 +349,7 @@ function helpPage(){
  <section class="help-intro"><div class="eyebrow">HELP CENTER</div><h1>Need help?</h1><p>Manage your account and find support.</p></section>
  <section class="help-section"><h2>Account and login</h2><div class="help-faq"><details><summary>Login details</summary><p>Use your registered email or Instagram ID and CreoMela password. Google login is also available.</p></details><details><summary>Forgot your password?</summary><p>Contact support below for help recovering your CreoMela account. Google account recovery is managed by Google.</p></details></div></section>
  <section class="help-section"><h2>Profile</h2><div class="help-faq"><details><summary>Profile details</summary><p>Open Profile, then Settings and Edit profile to update your details.</p></details><details><summary>Posts and inquiries</summary><p>Manage your posts in Profile. For inquiry issues, contact support below.</p></details></div></section>
- ${user.role==='creator'?`<section class="help-section"><h2>Get verified</h2><p>Request a review of your CreoMela profile. The admin team will review your request and assign a badge if approved.</p><p class="tiny">DigiLocker verification is not connected yet.</p><button class="btn" id="request-verification" disabled>Loading status…</button><p id="verification-status" role="status"></p></section>`:''}
+ ${user.role==='creator'?`<section class="help-section"><h2>Get verified</h2><p>Request a review of your CreoMela profile. The admin team will review your request and assign a badge if approved.</p><p class="tiny">Submit photos for manual review. DigiLocker is not connected.</p><button class="btn" id="request-verification" disabled>Loading status…</button><p id="verification-status" role="status"></p></section>`:''}
  <section class="help-section" id="help-contact"><h2>Contact support</h2><p>Open an email draft to the CreoMela team.</p><form id="help-form"><label for="help-topic">What do you need help with?</label><select id="help-topic"><option>Account and login</option><option>Profile and posts</option><option>Inquiries and collaborations</option><option>Something else</option></select><label for="help-message">Describe the issue</label><textarea id="help-message" required maxlength="3000" rows="5" placeholder="Avoid including passwords or codes."></textarea><button class="btn" type="submit">Open email draft ↗</button></form></section>
  <section class="help-section"><h2>Common questions</h2><div class="help-faq">${faqs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section></main>`;
  $('#help-back').onclick=()=>{location.hash='dashboard'};
@@ -358,7 +358,7 @@ function helpPage(){
  if(button){
   const show=r=>{button.disabled=['pending','approved'].includes(r.status);button.textContent=r.status==='pending'?'Review pending':r.status==='approved'?'Profile reviewed':'Request profile review';status.textContent=r.status==='rejected'?'Your previous request was declined. You can request another review.':r.status==='pending'?'Your request is with the admin team.':r.status==='approved'?'Your profile review is approved.':''};
   api('/verification').then(show).catch(e=>{status.textContent=e.message});
-  button.onclick=async()=>{button.disabled=true;try{show(await api('/verification',{method:'POST'}))}catch(e){status.textContent=e.message;button.disabled=false}};
+  button.onclick=()=>openVerificationForm(show,status,button);
  }
 }
 
@@ -376,4 +376,29 @@ async function notificationsPage(){
   list.innerHTML=rows.length?rows.map(n=>`<article class="notification-item ${n.read?'':'unread'}"><p>${esc(n.message)}</p><small>${esc(n.created||'')}</small></article>`).join(''):'<p class="empty">No notifications yet.</p>';
   if(rows.some(n=>!n.read))await api('/notifications/read',{method:'POST'});
  }catch(e){if(list.isConnected)list.textContent=e.message}
+}
+
+async function verificationImage(file){
+ if(!file||!['image/jpeg','image/png'].includes(file.type)||file.size>15000000)throw Error('Choose a JPG or PNG under 15 MB.');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const scale=Math.min(1,1800/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  for(const q of [.92,.84,.74,.62,.5]){const data=canvas.toDataURL('image/jpeg',q);if(data.length<860000)return data}
+  throw Error('Image is too large. Choose a smaller clear photo.');
+ }finally{URL.revokeObjectURL(url)}
+}
+function openVerificationForm(show,status,button){
+ modal('<div class="eyebrow">PROFILE REVIEW</div><h2>Get verified</h2><p>Submit clear photos for a manual admin review. This is not DigiLocker verification.</p><form id="verification-form"><label>Full name as on document</label><input name="legalName" required maxlength="120" autocomplete="name"><label>Your clear face photo</label><input name="portrait" type="file" accept="image/jpeg,image/png" required><label>Document type</label><select name="documentType" required><option value="">Select document</option><option>Aadhaar (masked)</option><option>PAN (number masked)</option><option>Driving licence</option><option>Voter ID</option><option>Passport</option></select><label>Clear document photo</label><input name="document" type="file" accept="image/jpeg,image/png" required><p class="tiny">Keep name and photo visible. Mask ID numbers, QR codes, address and other unnecessary details before uploading. Use masked Aadhaar only.</p><label>Instagram profile link</label><input name="instagram" type="url" placeholder="https://www.instagram.com/username/" required><label>Contact email</label><input name="email" type="email" maxlength="254" required><label>WhatsApp number</label><input name="whatsapp" type="tel" placeholder="+91" required><label><input name="nameMatch" type="checkbox" required> My name and face match the document photo.</label><label><input name="consent" type="checkbox" required> I agree to share these images privately with CreoMela admins for review. Images are deleted after a decision.</label><p id="verification-error" class="error" role="alert"></p><button class="btn" type="submit">Submit for review</button></form>',true);
+ const form=$('#verification-form');
+ form.onsubmit=async e=>{
+  e.preventDefault();const submit=form.querySelector('button[type=submit]'),err=$('#verification-error');submit.disabled=true;
+  try{
+   const fd=new FormData(form),body={legalName:fd.get('legalName'),documentType:fd.get('documentType'),instagram:fd.get('instagram'),email:fd.get('email'),whatsapp:fd.get('whatsapp'),nameMatch:fd.has('nameMatch'),consent:fd.has('consent')};
+   body.portrait=await verificationImage(fd.get('portrait'));body.document=await verificationImage(fd.get('document'));
+   const result=await api('/verification',{method:'POST',body:JSON.stringify(body)});closeModal();show(result);
+  }catch(error){err.textContent=error.message;submit.disabled=false}
+ };
 }
