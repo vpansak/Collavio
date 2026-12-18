@@ -112,6 +112,18 @@ async function createApp() {
   });
   require('./instagram-auth').installInstagramAuth(app,db,{createSession,auth});
   require('./verification').installVerification(app,db,auth);
+  app.get('/api/notifications',auth(),async(req,res)=>{
+    const rows=await q('SELECT id,message,created FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 100',req.user.id);
+    const seen=await one('SELECT value FROM platform_settings WHERE key=?','notifications-read:'+req.user.id);
+    let ids=[];try{ids=JSON.parse(seen?.value||'[]')}catch{}
+    const read=new Set(Array.isArray(ids)?ids:[]);
+    res.set('Cache-Control','no-store').json(rows.map(n=>({...n,read:read.has(n.id)})));
+  });
+  app.post('/api/notifications/read',auth(),async(req,res)=>{
+    const rows=await q('SELECT id FROM notifications WHERE user_id=? ORDER BY created DESC LIMIT 100',req.user.id);
+    await run("INSERT INTO platform_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",'notifications-read:'+req.user.id,JSON.stringify(rows.map(n=>n.id)));
+    res.json({ok:true});
+  });
   app.get('/api/admin/session',(req,res)=>res.json({user:req.user?.adminAccess&&!['blocked','rejected'].includes(req.user.status)?req.user:null}));
   const adminLogout=(req,res)=>require('./session-access').logoutSession(db,req,res,{administrative:true});
   app.post('/api/admin/logout',adminLogout);
