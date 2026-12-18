@@ -21,7 +21,8 @@ collaborate=async function(id){
 let setupValues = {}, setupStep = 0, authEmail = '', authSignup = false, setupEditing = false;
 
 header = function() {
-  return `<header class="app-top"><a class="logo" href="#"><span class="brandmark" aria-hidden="true">CM</span><span class="wordmark">CreoMela</span></a></header>`;
+  if(user)queueMicrotask(updateNotificationIndicator);
+  return `<header class="app-top"><a class="logo" href="#"><span class="brandmark" aria-hidden="true">CM</span><span class="wordmark">CreoMela</span></a><button class="notification-bell" aria-label="Notifications" onclick="openNotifications()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg><span class="notification-dot" hidden></span></button></header>`;
 };
 const navigationIcons={
  home:'<path d="M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"/><path d="M9 21v-7h6v7"/>',
@@ -256,6 +257,7 @@ route = async function() {
     }
     if(location.hash.startsWith('#creator/'))return creatorPostsPage(decodeURIComponent(location.hash.slice(9)));
     if(location.hash.startsWith('#category/'))return publicCreatorPage('',decodeURIComponent(location.hash.slice(10)));
+    if(location.hash==='#notifications')return notificationsPage();
     if(location.hash==='#help')return helpPage();
     if(location.hash==='#onboarding')return beginSetup();
     if(location.hash.startsWith('#dashboard') || location.hash==='#profile')return dashboard();
@@ -358,4 +360,20 @@ function helpPage(){
   api('/verification').then(show).catch(e=>{status.textContent=e.message});
   button.onclick=async()=>{button.disabled=true;try{show(await api('/verification',{method:'POST'}))}catch(e){status.textContent=e.message;button.disabled=false}};
  }
+}
+
+function openNotifications(){if(!user){login();return}location.hash='notifications'}
+async function updateNotificationIndicator(){
+ const dot=$('.notification-dot');if(!dot||!user)return;
+ try{const rows=await api('/notifications');if(dot.isConnected)dot.hidden=!rows.some(n=>!n.read)}catch{}
+}
+async function notificationsPage(){
+ if(!user)return authScreen(false);
+ $('#app').innerHTML=`<main class="help-page notification-page"><div class="help-top"><button class="help-back" id="notification-back">← Back</button><span>CreoMela</span></div><section class="help-intro"><div class="eyebrow">YOUR ACCOUNT</div><h1>Notifications</h1><p>Updates related to your CreoMela account.</p></section><div id="notification-list" role="status">Loading notifications…</div></main>`;
+ $('#notification-back').onclick=()=>{location.hash='dashboard'};
+ const list=$('#notification-list');
+ try{const rows=await api('/notifications');if(!list.isConnected)return;
+  list.innerHTML=rows.length?rows.map(n=>`<article class="notification-item ${n.read?'':'unread'}"><p>${esc(n.message)}</p><small>${esc(n.created||'')}</small></article>`).join(''):'<p class="empty">No notifications yet.</p>';
+  if(rows.some(n=>!n.read))await api('/notifications/read',{method:'POST'});
+ }catch(e){if(list.isConnected)list.textContent=e.message}
 }
