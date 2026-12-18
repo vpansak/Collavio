@@ -356,7 +356,7 @@ function helpPage(){
  $('#help-form').onsubmit=event=>{event.preventDefault();const topic=$('#help-topic').value,message=$('#help-message').value.trim();if(message)location.href='mailto:infoo.alok@gmail.com?subject='+encodeURIComponent('CreoMela support · '+topic)+'&body='+encodeURIComponent(message)};
  const button=$('#request-verification'),status=$('#verification-status');
  if(button){
-  const show=r=>{button.disabled=['pending','approved'].includes(r.status);button.textContent=r.status==='pending'?'Review pending':r.status==='approved'?'Profile reviewed':'Request profile review';status.textContent=r.status==='rejected'?'Your previous request was declined. You can request another review.':r.status==='pending'?'Your request is with the admin team.':r.status==='approved'?'Your profile review is approved.':''};
+  const show=r=>{button.disabled=r.status==='approved'||r.status==='pending'&&r.hasSubmission;button.textContent=r.status==='pending'?(r.hasSubmission?'Review pending':'Complete verification form'):r.status==='approved'?'Profile reviewed':'Request profile review';status.textContent=r.status==='rejected'?'Your previous request was declined. You can request another review.':r.status==='pending'?(r.hasSubmission?'Your request is with the admin team.':'Complete your photos and contact details to send your request for review.'):r.status==='approved'?'Your profile review is approved.':''};
   api('/verification').then(show).catch(e=>{status.textContent=e.message});
   button.onclick=()=>openVerificationForm(show,status,button);
  }

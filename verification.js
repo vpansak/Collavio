@@ -33,11 +33,11 @@ function installVerification(app,db,auth){
  const imageKey=id=>'verification-images:'+id;
  const readImages=async id=>parse((await db.prepare('SELECT value FROM platform_settings WHERE key=?').get(imageKey(id)))?.value);
  const saveImages=async(id,v)=>db.prepare('INSERT INTO platform_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(imageKey(id),JSON.stringify(v));
- const publicStatus=r=>({status:r.status||'none',badge:r.badge,requestedAt:r.requestedAt});
+ const publicStatus=r=>({status:r.status||'none',badge:r.badge,requestedAt:r.requestedAt,hasSubmission:!!r.legalName});
  app.get('/api/verification',(req,res)=>{if(!req.user)return res.status(401).json({error:'Sign in first.'});return read(req.user.id).then(r=>res.json(publicStatus(r)))});
  app.post('/api/verification',auth(['creator']),async(req,res)=>{
   if(req.user.onboardingRequired)return res.status(400).json({error:'Complete your profile first.'});
-  const current=await read(req.user.id);if(['pending','approved'].includes(current.status))return res.json(publicStatus(current));
+  const current=await read(req.user.id);if(current.status==='approved'||current.status==='pending'&&current.legalName)return res.json(publicStatus(current));
   const b=req.body||{},name=String(b.legalName||'').trim(),email=String(b.email||'').trim(),phone=String(b.whatsapp||'').trim(),instagram=String(b.instagram||'').trim();
   if(name.length<2||name.length>120||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||! /^\+?[0-9 ()-]{8,20}$/.test(phone)||!docTypes.includes(b.documentType)||b.consent!==true||b.nameMatch!==true)return res.status(400).json({error:'Complete all fields and confirm the document and photo match.'});
   let url;try{url=new URL(instagram)}catch{}
