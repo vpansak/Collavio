@@ -129,7 +129,7 @@ function openSettings() {
   modal(`<div class="eyebrow">CREOMELA</div><h2>Settings</h2><div class="settings-options"><button class="btn secondary" id="edit-details">Edit profile</button>${user.role==='creator'?'<button class="btn secondary" id="connect-instagram">Connect Instagram</button>':''}<button class="btn secondary" id="settings-help">Need help</button><button class="btn secondary" id="settings-logout">Log out</button></div>`);
   $('#edit-details').onclick=()=>{closeModal();beginSetup(true)};
   if($('#connect-instagram'))$('#connect-instagram').onclick=async()=>{try{const result=await api('/auth/instagram/link',{method:'POST'});location.assign(result.url)}catch(error){toast(error.message)}};
-  $('#settings-help').onclick=()=>modal('<h2>Need help?</h2><p>Support options will be available here.</p>');
+  $('#settings-help').onclick=()=>{closeModal();location.hash='help'};
   $('#settings-logout').onclick=()=>logout();
 }
 
@@ -256,6 +256,7 @@ route = async function() {
     }
     if(location.hash.startsWith('#creator/'))return creatorPostsPage(decodeURIComponent(location.hash.slice(9)));
     if(location.hash.startsWith('#category/'))return publicCreatorPage('',decodeURIComponent(location.hash.slice(10)));
+    if(location.hash==='#help')return helpPage();
     if(location.hash==='#onboarding')return beginSetup();
     if(location.hash.startsWith('#dashboard') || location.hash==='#profile')return dashboard();
     if(location.hash==='#categories')return categoryPage();
@@ -333,3 +334,27 @@ window.addEventListener('storage',event=>{
  user=null;saved=[];dashboardData=null;closeModal();
  location.replace(location.pathname==='/admin'?'/admin':'/#login');
 });
+
+function helpPage(){
+ if(!user)return authScreen(false);
+ const topics=['Account and login','Profile and posts','Inquiries and collaborations','Something else'];
+ const faqs=[
+  ['How do I change my profile?','Open Profile, then Settings and Edit profile. You can update your details there.'],
+  ['How do I recover my login?','If you use Google, recover access through your Google account. For a CreoMela password, contact support from this page.'],
+  ['How do I add a post?','Open your profile and use the option to add a post. Choose the platform and enter the public video link.'],
+  ['Where can I get help with an inquiry?','Choose Inquiries and collaborations below and describe the issue in your email to the CreoMela team.']
+ ];
+ $('#app').innerHTML=`<main class="help-page"><div class="help-top"><button class="help-back" id="help-back" type="button">← Back to profile</button><span>CreoMela Support</span></div>
+ <section class="help-intro"><div class="eyebrow">HELP CENTER</div><h1>Need help?</h1><p>Find answers or contact the CreoMela team.</p></section>
+ <section class="help-section"><h2>Common questions</h2><div class="help-faq">${faqs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
+ <section class="help-section" id="help-contact"><h2>Contact support</h2><p>Choose a topic and describe what happened. Your email app will open with a draft.</p>
+ <form id="help-form"><label for="help-topic">What do you need help with?</label><select id="help-topic" required>${topics.map(t=>`<option>${t}</option>`).join('')}</select>
+ <label for="help-message">Describe the issue</label><textarea id="help-message" required maxlength="3000" rows="5" placeholder="Tell us what happened. Avoid including passwords or codes."></textarea>
+ <button class="btn" type="submit">Open email draft ↗</button></form></section></main>`;
+ $('#help-back').onclick=()=>{location.hash='dashboard'};
+ $('#help-form').onsubmit=event=>{
+  event.preventDefault();const topic=$('#help-topic').value,message=$('#help-message').value.trim();if(!message)return;
+  const subject='CreoMela support · '+topic;
+  location.href='mailto:infoo.alok@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message);
+ };
+}
