@@ -167,7 +167,7 @@ async function createApp() {
     await notify('admin', `New ${b.role} registration: ${b.name}. Account active.`);
     await notify(uid, 'Your account is ready to use.');
     await createSession(req, res, uid);
-    res.json({ok:true, applicationId:uid, status:'approved', whatsappUrl:b.role === 'creator' && b.instagramUrl ? require('./creator-registration').whatsappApplication(b, uid) : null});
+    res.json({ok:true, applicationId:uid, status:'approved'});
   });
   app.get('/api/creators', async (req, res) => {
     const suggest=req.query.suggest==='1',term=String(req.query.q||'').trim().toLowerCase().replace(/^@/,'');
