@@ -47,7 +47,7 @@ async function creatorSignup() {
       await refreshSession();
       location.hash='dashboard';
       await dashboard();
-      if(result.whatsappUrl) location.assign(result.whatsappUrl);
+
     } catch(error) { if($('#form-error')) $('#form-error').textContent=error.message;button.disabled=false; }
   };
 }
@@ -64,7 +64,7 @@ function postInquiryMailto(post){
  return 'mailto:infoo.alok@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 }
 function feedPost(post) {
-  return `<article class="social-post" data-platform="${esc(post.type)}">${post.type==='Direct video'?`<video class="post-video native-video" src="${esc(post.embed)}" playsinline preload="metadata" loop onloadedmetadata="prepareFeedVideo(this)" onpause="this.setAttribute('aria-label','Play video')" tabindex="0" role="button" aria-label="Play video" onclick="toggleFeedVideo(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFeedVideo(this)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"></video><p class="video-error" hidden>This video could not be played. Use a public MP4 or WebM video link.</p>`:`<iframe class="post-video" src="${esc(post.embed)}" title="${esc(post.name)} — ${esc(post.type)} video" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}<div class="post-actions"><button class="post-profile-link" onclick="profile('${esc(post.creator_id)}')" aria-label="View creator profile">${esc(post.handle)}</button><div class="post-action-buttons"><a class="text-button post-email" href="${esc(postInquiryMailto(post))}" aria-label="Email about this post">Email</a><button class="btn" onclick="collaborate('${esc(post.creator_id)}')">Connect</button></div></div></article>`;
+  return `<article class="social-post" data-platform="${esc(post.type)}">${post.type==='Direct video'?`<video class="post-video native-video" src="${esc(post.embed)}" playsinline preload="metadata" loop onloadedmetadata="prepareFeedVideo(this)" onpause="this.setAttribute('aria-label','Play video')" tabindex="0" role="button" aria-label="Play video" onclick="toggleFeedVideo(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFeedVideo(this)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"></video><p class="video-error" hidden>This video could not be played. Use a public MP4 or WebM video link.</p>`:`<iframe class="post-video" src="${esc(post.embed)}" title="${esc(post.name)} — ${esc(post.type)} video" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}<div class="post-actions"><button class="post-profile-link" onclick="profile('${esc(post.creator_id)}')" aria-label="View creator profile">${esc(post.handle)}</button>${verificationBadge(post.reviewBadge)}<div class="post-action-buttons"><a class="text-button post-email" href="${esc(postInquiryMailto(post))}" aria-label="Email about this post">Email</a><button class="btn" onclick="collaborate('${esc(post.creator_id)}')">Connect</button></div></div></article>`;
 }
 
 home = async function() {
@@ -143,3 +143,9 @@ profile = async function(id) {
   await marketplaceProfile(id);
   try { const posts=await api('/posts?creator='+encodeURIComponent(id));if(posts.length) $('#modal .modal').insertAdjacentHTML('beforeend','<h3>Posts</h3>'+posts.map(feedPost).join('')); } catch(error) { toast(error.message); }
 };
+
+function verificationBadge(color){
+ if(!['blue','yellow','red','green'].includes(color))return '';
+ const labels={blue:'Reviewed profile',yellow:'Major creator',red:'CreoMela creator',green:'CreoMela team'};
+ return `<span class="verification-badge badge-${color}" role="img" aria-label="${labels[color]}" title="${labels[color]}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 3.2 3.2L15 6.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+}
