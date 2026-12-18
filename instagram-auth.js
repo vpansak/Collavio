@@ -1,10 +1,10 @@
 const crypto=require('node:crypto');
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 function instagramConfig(){
- const {INSTAGRAM_APP_ID:clientId,INSTAGRAM_APP_SECRET:clientSecret,INSTAGRAM_REDIRECT_URI:redirectUri}=process.env;
- if(!clientId||!clientSecret||!redirectUri)return null;
+ const {META_APP_ID:clientId,META_APP_SECRET:clientSecret,META_INSTAGRAM_CONFIG_ID:configId,INSTAGRAM_REDIRECT_URI:redirectUri,INSTAGRAM_UNIFIED_ENABLED:enabled}=process.env;
+ if(enabled!=='true'||!clientId||!clientSecret||!configId||!redirectUri)return null;
  try{const url=new URL(redirectUri);if(url.pathname!=='/api/auth/instagram/callback'||url.search||url.hash||(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname))))return null;}catch{return null}
- return {clientId,clientSecret,redirectUri};
+ return {clientId,clientSecret,configId,redirectUri};
 }
 function installInstagramAuth(app,db,{createSession,auth}){
  const fail=(res,code)=>res.redirect('/#auth-error=instagram-'+code);
@@ -13,8 +13,8 @@ function installInstagramAuth(app,db,{createSession,auth}){
   await db.prepare('DELETE FROM oauth_states WHERE expires < ?').run(Date.now());
   await db.prepare('INSERT INTO oauth_states VALUES(?,?,?,?,?,?,?)').run(hash(state),hash(browser),'','',linkId?'instagram:link':'instagram:login',linkId,Date.now()+600000);
   res.cookie('instagram_oauth',browser,{httpOnly:true,secure:settings.redirectUri.startsWith('https:'),sameSite:'lax',path:'/api/auth/instagram',maxAge:600000});
-  const url=new URL('https://www.instagram.com/oauth/authorize');
-  url.search=new URLSearchParams({client_id:settings.clientId,redirect_uri:settings.redirectUri,response_type:'code',scope:'instagram_business_basic',state}).toString();
+  const url=new URL('https://www.facebook.com/dialog/oauth');
+  url.search=new URLSearchParams({client_id:settings.clientId,redirect_uri:settings.redirectUri,response_type:'code',config_id:settings.configId,prompt:'login',state}).toString();
   return url.href;
  }
  app.get('/api/auth/instagram',(req,res)=>{
@@ -35,13 +35,17 @@ function installInstagramAuth(app,db,{createSession,auth}){
   await db.prepare('DELETE FROM oauth_states WHERE state_hash=?').run(state.state_hash);
   if(req.query.error||typeof req.query.code!=='string')return fail(res,'cancelled');
   try{
-   const form=new FormData();for(const [key,value] of Object.entries({client_id:settings.clientId,client_secret:settings.clientSecret,grant_type:'authorization_code',redirect_uri:settings.redirectUri,code:req.query.code}))form.append(key,value);
-   const tokenResponse=await fetch('https://api.instagram.com/oauth/access_token',{method:'POST',body:form,signal:AbortSignal.timeout(15000)});
+   const exchange=new URL('https://graph.facebook.com/v27.0/oauth/access_token');
+   exchange.search=new URLSearchParams({client_id:settings.clientId,client_secret:settings.clientSecret,code:req.query.code,redirect_uri:settings.redirectUri}).toString();
+   const tokenResponse=await fetch(exchange,{signal:AbortSignal.timeout(15000)});
    const token=await tokenResponse.json();if(!tokenResponse.ok||!token.access_token)return fail(res,'failed');
-   const profileUrl=new URL('https://graph.instagram.com/me');profileUrl.searchParams.set('fields','user_id,username');
-   const response=await fetch(profileUrl,{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(15000)});
-   const profile=await response.json(),subject=String(profile.user_id||token.user_id||profile.id||''),handle=String(profile.username||'').toLowerCase();
-   if(!response.ok||!/^\d+$/.test(subject)||!/^[a-z0-9._]{1,30}$/.test(handle))return fail(res,'failed');
+   const accountsUrl=new URL('https://graph.facebook.com/v27.0/me/assigned_instagram_accounts');
+   accountsUrl.searchParams.set('fields','id,username');accountsUrl.searchParams.set('limit','2');
+   const response=await fetch(accountsUrl,{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(15000)});
+   const result=await response.json();
+   if(!response.ok||!Array.isArray(result.data)||result.data.length!==1||result.paging?.next)return fail(res,'account-selection');
+   const profile=result.data[0],rawId=String(profile.id||''),subject='unified:'+rawId,handle=String(profile.username||'').toLowerCase();
+   if(!/^\d+$/.test(rawId)||!/^[a-z0-9._]{1,30}$/.test(handle))return fail(res,'failed');
    let uid;
    await db.transaction(async()=>{
     if(db.dialect==='postgres')await db.exec('SELECT pg_advisory_xact_lock(74103821)');
