@@ -3,3 +3,5 @@
 #toast{opacity:0;pointer-events:none}#toast.show{opacity:1}
 
 .logo .wordmark{color:var(--ink);font-weight:800;letter-spacing:-.8px}
+
+.category-tile:has(.category-thumbnail){padding:10px 10px 16px;overflow:hidden}.category-thumbnail{display:block;width:100%;height:130px;object-fit:cover;border-radius:8px;margin:0 0 12px}.category-tile h3{margin:8px 0 4px}.category-symbol{display:grid;place-items:center;height:130px;font-size:35px;color:var(--orange);background:var(--paper);border-radius:8px;margin-bottom:12px}@media(max-width:600px){.category-thumbnail,.category-symbol{height:100px}}
