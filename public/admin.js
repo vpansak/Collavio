@@ -15,8 +15,8 @@ function filteredInquiries(){return adminData.inquiries.filter(i=>{
  return (!adminFilters.status||i.status===adminFilters.status)&&(!adminFilters.from||day>=adminFilters.from)&&(!adminFilters.to||day<=adminFilters.to)&&(!q||[i.id,i.creatorName,i.creatorHandle,i.companyName,i.email,i.phone,i.whatsapp,i.requirements].join(' ').toLowerCase().includes(q));
 })}
 function inquiryTable(rows){return rows.length?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>Inquiry / received</th><th>Creator</th><th>Brand / contact</th><th>Requirement</th><th>Budget</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(i=>`<tr><td><b>${esc(i.id)}</b><small>${esc(adminDate(i.createdAt))}</small></td><td>${esc(i.creatorName)}${i.creatorHandle?`<small>@${esc(i.creatorHandle)}</small>`:''}</td><td>${esc(i.companyName)}<small>${esc(i.email)}</small></td><td><span class="admin-brief">${esc(i.requirements)}</span><small>${esc(i.source)}</small></td><td>${money(i.budget)}</td><td><span class="admin-status ${i.status==='NEW REQUEST'?'is-new':''}">${esc(adminLabels[i.status]||i.status)}</span></td><td><button class="text-button" data-inquiry="${esc(i.id)}">View →</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No inquiries found</b>New requirements will appear here.</div>'}
-function usersTable(rows){return rows.length?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>User</th><th>Role</th><th>Contact</th><th>Inquiries</th><th>Last inquiry</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</td><td>${esc(u.role)}</td><td>${esc(u.profile.contactEmail||u.email)}<small>${esc(u.profile.phone||'')}</small></td><td><span class="admin-count">${u.totalInquiries}</span><small>${u.role==='creator'?'Received':'Sent from account'}</small></td><td>${esc(adminDate(u.lastInquiry))}</td><td>${esc(u.status)}${u.activeSession?'<small>Active session</small>':''}</td><td><button class="text-button" data-user="${esc(u.id)}">View details</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No users found</b>Try another search.</div>'}
-function wireAdminTables(){document.querySelectorAll('[data-inquiry]').forEach(b=>b.onclick=()=>adminInquiryDetail(b.dataset.inquiry));document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>adminUserDetail(b.dataset.user))}
+function usersTable(rows){return rows.length?`<div class="admin-table-scroll"><table class="admin-table"><thead><tr><th>User</th><th>Role</th><th>Contact</th><th>Inquiries</th><th>Last inquiry</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.handle?`<small>@${esc(u.handle)}</small>`:''}</td><td>${esc(u.role)}</td><td>${esc(u.profile.contactEmail||u.email)}<small>${esc(u.profile.phone||'')}</small></td><td><span class="admin-count">${u.totalInquiries}</span><small>${u.role==='creator'?'Received':'Sent from account'}</small></td><td>${esc(adminDate(u.lastInquiry))}</td><td>${esc(u.status)}${u.activeSession?'<small>Active session</small>':''}</td><td><button class="text-button" data-user="${esc(u.id)}">View details</button>${u.role==='creator'?`<button class="text-button" data-verify="${esc(u.id)}">Verify</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>No users found</b>Try another search.</div>'}
+function wireAdminTables(){document.querySelectorAll('[data-verify]').forEach(b=>b.onclick=()=>{verificationFocus=b.dataset.verify;location.hash='admin/verification'});document.querySelectorAll('[data-inquiry]').forEach(b=>b.onclick=()=>adminInquiryDetail(b.dataset.inquiry));document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>adminUserDetail(b.dataset.user))}
 function adminInquiryDetail(id){
  const i=adminData.inquiries.find(i=>i.id===id);if(!i)return;
  modal(`<div class="eyebrow">INQUIRY DETAILS</div><h2>${esc(i.id)}</h2><dl class="admin-details">${[['Creator',i.creatorName+(i.creatorHandle?' (@'+i.creatorHandle+')':'')],['Company / name',i.companyName],['Calling number',i.phone],['WhatsApp number',i.whatsapp],['Email',i.email],['Company social media',(i.companySocials||[]).map(link=>link.platform+': '+link.url).join('\n')],['Website',i.website],['Budget',money(i.budget)],['Received',adminDate(i.createdAt)],['Source',i.source]].map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl><h3>Requirement</h3><p class="admin-long-text">${esc(i.requirements)}</p><h3>More details</h3><p class="admin-long-text">${esc(i.additionalDetails||'Not provided')}</p><form id="admin-status-form"><label for="admin-inquiry-status">Status</label><select id="admin-inquiry-status">${[...(!adminData.statuses.includes(i.status)?[i.status]:[]),...adminData.statuses].map(s=>`<option value="${esc(s)}" ${i.status===s?'selected':''}>${esc(adminLabels[s]||s)}</option>`).join('')}</select><p class="error" id="admin-detail-error"></p><button class="btn" type="submit">Save status</button></form>`,true);
@@ -90,7 +90,7 @@ function adminFilterBar(status=true){return `<div class="admin-filter-bar"><inpu
 function drawAdminRows(){
  const tab=adminTab();
  if(tab==='inquiries')$('#admin-rows').innerHTML=inquiryTable(filteredInquiries());
- if(tab==='users'){const q=adminFilters.query.toLowerCase();$('#admin-rows').innerHTML=usersTable(adminData.users.filter(u=>(!adminFilters.role||u.role===adminFilters.role)&&[u.name,u.email,u.handle,u.profile.phone,u.profile.whatsapp].join(' ').toLowerCase().includes(q)))}
+ if(tab==='users'){const q=adminFilters.query.toLowerCase();$('#admin-rows').innerHTML=usersTable(adminData.users.filter(u=>(!adminFilters.role||u.role===adminFilters.role)&&[u.name,u.email,u.handle,u.profile.contactEmail,u.profile.phone,u.profile.whatsapp,u.verificationContact?.legalName,u.verificationContact?.email,u.verificationContact?.whatsapp].join(' ').toLowerCase().includes(q)))}
  wireAdminTables();
 }
 async function adminSettings(){
@@ -217,15 +217,26 @@ function managedPostThumbnail(post){
 
 function toggleAdminPassword(button){const input=button.previousElementSibling;const show=input.type==='password';input.type=show?'text':'password';button.setAttribute('aria-pressed',String(show));button.setAttribute('aria-label',show?'Hide password':'Show password')}
 
+let verificationFocus='';
 async function adminVerification(){
  const content=$('#admin-content');content.innerHTML='<p role="status">Loading profile reviews…</p>';
  try{
-  const rows=await api('/admin/verification');if(!content.isConnected)return;
-  content.innerHTML=`<section class="admin-panel"><h2>Profile verification</h2><p>Review profile details before assigning a badge. DigiLocker is not connected.</p>
-  ${rows.map((r,i)=>`<article class="verification-row"><div><strong>${esc(r.name)}</strong><p>${esc(r.handle||r.role)} · ${esc(r.status)} ${r.badge?'· '+esc(r.badge):''}</p><p>${esc([r.city,r.category].filter(Boolean).join(' · '))}</p></div>
-  <div><button class="btn secondary" data-review-user="${i}">View profile</button><label>Badge <select data-badge="${i}">${[['blue','Blue · Reviewed profile'],['yellow','Yellow · Major creator'],['red','Red · CreoMela creator'],['green','Green · CreoMela team']].map(([v,l])=>`<option value="${v}" ${r.badge===v?'selected':''}>${l}</option>`).join('')}</select></label>
-  <button class="btn" data-review-approve="${i}">Approve badge</button><button class="btn secondary" data-review-reject="${i}">Decline / remove</button></div></article>`).join('')||'<p>No profiles.</p>'}</section>`;
-  content.querySelectorAll('[data-review-user]').forEach(b=>b.onclick=()=>adminUserDetail(rows[Number(b.dataset.reviewUser)].id));
+  const all=await api('/admin/verification');if(!content.isConnected)return;
+  const rows=verificationFocus?all.filter(r=>r.id===verificationFocus):all;verificationFocus='';
+  content.innerHTML='<section class="admin-panel"><h2>Profile verification</h2><p>Review the submitted face and masked document photos before approving. Badges are CreoMela badges.</p>'+
+   rows.map((r,i)=>'<article class="verification-row"><div><strong>'+esc(r.name)+'</strong><p>'+esc(r.handle||r.role)+' · '+esc(r.status)+(r.badge?' · '+esc(r.badge):'')+'</p>'+
+   (r.legalName?'<dl class="admin-details">'+[['Document name',r.legalName],['Document type',r.documentType],['Instagram',r.instagram],['Contact email',r.email],['WhatsApp',r.whatsapp]].map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd>').join('')+'</dl>':'')+
+   (r.hasImages?'<button class="btn secondary" data-image="portrait" data-row="'+i+'">View face photo</button> <button class="btn secondary" data-image="document" data-row="'+i+'">View document</button>':'')+
+   '</div><div><label>Badge <select data-badge="'+i+'">'+[['blue','Blue · Reviewed profile'],['yellow','Yellow · Major creator'],['red','Red · CreoMela creator'],['green','Green · CreoMela team']].map(([v,l])=>'<option value="'+v+'" '+(r.badge===v?'selected':'')+'>'+l+'</option>').join('')+
+   '</select></label><button class="btn" data-review-approve="'+i+'">Approve badge</button><button class="btn secondary" data-review-reject="'+i+'">Decline / remove</button></div></article>').join('')+'</section>';
+  content.querySelectorAll('[data-image]').forEach(b=>b.onclick=async()=>{
+   try{
+    const r=rows[Number(b.dataset.row)],response=await fetch('/api/admin/verification/'+encodeURIComponent(r.id)+'/image/'+b.dataset.image,{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw Error('Image unavailable.');const url=URL.createObjectURL(await response.blob());
+    modal('<h2>Private review image</h2><img id="private-review-image" alt="Private verification image" style="max-width:100%;max-height:65vh;object-fit:contain">');
+    const img=$('#private-review-image');img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
+   }catch(e){toast(e.message)}
+  });
   const decide=async(i,status)=>{try{const badge=content.querySelector('[data-badge="'+i+'"]').value;await api('/admin/verification/'+encodeURIComponent(rows[i].id),{method:'PATCH',body:JSON.stringify({status,badge})});await adminVerification();toast('Review updated.')}catch(e){toast(e.message)}};
   content.querySelectorAll('[data-review-approve]').forEach(b=>b.onclick=()=>decide(Number(b.dataset.reviewApprove),'approved'));
   content.querySelectorAll('[data-review-reject]').forEach(b=>b.onclick=()=>decide(Number(b.dataset.reviewReject),'rejected'));
