@@ -281,7 +281,7 @@ function creatorPostTile(post,index){
 async function creatorPostsPage(uid){
  const [creator,posts]=await Promise.all([api('/creators/'+encodeURIComponent(uid)),api('/posts?creator='+encodeURIComponent(uid))]);
  creatorProfilePosts=posts;
- $('#app').innerHTML=header()+`<main class="social-feed creator-posts-page"><div class="profile-summary">${creator.image?`<img class="profile-photo" src="${photo(creator.image,150)}" alt="">`:`<span class="profile-initial" aria-hidden="true">${esc(creator.name.charAt(0))}</span>`}<div class="creator-public-details"><div class="creator-name-row"><h1>${esc(creator.name)}</h1><button class="btn" id="creator-connect">Connect</button></div><p>@${esc(creator.handle)}</p></div></div><h2>Posts</h2><div id="creator-posts" class="creator-post-grid">${posts.length?posts.map(creatorPostTile).join(''):'<p class="empty">No posts yet.</p>'}</div></main>`+footer();
+ $('#app').innerHTML=header()+`<main class="social-feed creator-posts-page"><div class="profile-summary">${creator.image?`<img class="profile-photo" src="${photo(creator.image,150)}" alt="">`:`<span class="profile-initial" aria-hidden="true">${esc(creator.name.charAt(0))}</span>`}<div class="creator-public-details"><div class="creator-name-row"><h1>${esc(creator.name)} ${verificationBadge(creator.reviewBadge)}</h1><button class="btn" id="creator-connect">Connect</button></div><p>@${esc(creator.handle)}</p></div></div><h2>Posts</h2><div id="creator-posts" class="creator-post-grid">${posts.length?posts.map(creatorPostTile).join(''):'<p class="empty">No posts yet.</p>'}</div></main>`+footer();
  $('#creator-connect').onclick=()=>collaborate(uid);
  creatorGridObserver=new ResizeObserver(entries=>entries.forEach(({target,contentRect})=>target.style.setProperty('--preview-scale',contentRect.width/320)));
  document.querySelectorAll('.creator-post-tile').forEach(tile=>creatorGridObserver.observe(tile));
@@ -337,24 +337,25 @@ window.addEventListener('storage',event=>{
 
 function helpPage(){
  if(!user)return authScreen(false);
- const topics=['Account and login','Profile and posts','Inquiries and collaborations','Something else'];
  const faqs=[
   ['How do I change my profile?','Open Profile, then Settings and Edit profile. You can update your details there.'],
-  ['How do I recover my login?','If you use Google, recover access through your Google account. For a CreoMela password, contact support from this page.'],
+  ['How do I recover my login?','If you use Google, recover access through your Google account. For a CreoMela password, contact support.'],
   ['How do I add a post?','Open your profile and use the option to add a post. Choose the platform and enter the public video link.'],
-  ['Where can I get help with an inquiry?','Choose Inquiries and collaborations below and describe the issue in your email to the CreoMela team.']
+  ['Where can I get help with an inquiry?','Contact support and describe the inquiry issue.']
  ];
  $('#app').innerHTML=`<main class="help-page"><div class="help-top"><button class="help-back" id="help-back" type="button">← Back to profile</button><span>CreoMela Support</span></div>
- <section class="help-intro"><div class="eyebrow">HELP CENTER</div><h1>Need help?</h1><p>Find answers or contact the CreoMela team.</p></section>
- <section class="help-section"><h2>Common questions</h2><div class="help-faq">${faqs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
- <section class="help-section" id="help-contact"><h2>Contact support</h2><p>Choose a topic and describe what happened. Your email app will open with a draft.</p>
- <form id="help-form"><label for="help-topic">What do you need help with?</label><select id="help-topic" required>${topics.map(t=>`<option>${t}</option>`).join('')}</select>
- <label for="help-message">Describe the issue</label><textarea id="help-message" required maxlength="3000" rows="5" placeholder="Tell us what happened. Avoid including passwords or codes."></textarea>
- <button class="btn" type="submit">Open email draft ↗</button></form></section></main>`;
+ <section class="help-intro"><div class="eyebrow">HELP CENTER</div><h1>Need help?</h1><p>Manage your account and find support.</p></section>
+ <section class="help-section"><h2>Account and login</h2><div class="help-faq"><details><summary>Login details</summary><p>Use your registered email or Instagram ID and CreoMela password. Google login is also available.</p></details><details><summary>Forgot your password?</summary><p>Contact support below for help recovering your CreoMela account. Google account recovery is managed by Google.</p></details></div></section>
+ <section class="help-section"><h2>Profile</h2><div class="help-faq"><details><summary>Profile details</summary><p>Open Profile, then Settings and Edit profile to update your details.</p></details><details><summary>Posts and inquiries</summary><p>Manage your posts in Profile. For inquiry issues, contact support below.</p></details></div></section>
+ ${user.role==='creator'?`<section class="help-section"><h2>Get verified</h2><p>Request a review of your CreoMela profile. The admin team will review your request and assign a badge if approved.</p><p class="tiny">DigiLocker verification is not connected yet.</p><button class="btn" id="request-verification" disabled>Loading status…</button><p id="verification-status" role="status"></p></section>`:''}
+ <section class="help-section" id="help-contact"><h2>Contact support</h2><p>Open an email draft to the CreoMela team.</p><form id="help-form"><label for="help-topic">What do you need help with?</label><select id="help-topic"><option>Account and login</option><option>Profile and posts</option><option>Inquiries and collaborations</option><option>Something else</option></select><label for="help-message">Describe the issue</label><textarea id="help-message" required maxlength="3000" rows="5" placeholder="Avoid including passwords or codes."></textarea><button class="btn" type="submit">Open email draft ↗</button></form></section>
+ <section class="help-section"><h2>Common questions</h2><div class="help-faq">${faqs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section></main>`;
  $('#help-back').onclick=()=>{location.hash='dashboard'};
- $('#help-form').onsubmit=event=>{
-  event.preventDefault();const topic=$('#help-topic').value,message=$('#help-message').value.trim();if(!message)return;
-  const subject='CreoMela support · '+topic;
-  location.href='mailto:infoo.alok@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message);
- };
+ $('#help-form').onsubmit=event=>{event.preventDefault();const topic=$('#help-topic').value,message=$('#help-message').value.trim();if(message)location.href='mailto:infoo.alok@gmail.com?subject='+encodeURIComponent('CreoMela support · '+topic)+'&body='+encodeURIComponent(message)};
+ const button=$('#request-verification'),status=$('#verification-status');
+ if(button){
+  const show=r=>{button.disabled=['pending','approved'].includes(r.status);button.textContent=r.status==='pending'?'Review pending':r.status==='approved'?'Profile reviewed':'Request profile review';status.textContent=r.status==='rejected'?'Your previous request was declined. You can request another review.':r.status==='pending'?'Your request is with the admin team.':r.status==='approved'?'Your profile review is approved.':''};
+  api('/verification').then(show).catch(e=>{status.textContent=e.message});
+  button.onclick=async()=>{button.disabled=true;try{show(await api('/verification',{method:'POST'}))}catch(e){status.textContent=e.message;button.disabled=false}};
+ }
 }

@@ -13,8 +13,4 @@ function creatorDetails(body) {
   return { ...instagram,...require('./instagram-profile').profileUsername(body.username,instagram.handle), countryName: country.name, stateName: states.find(state => state.isoCode === body.state)?.name || 'Not applicable' };
 }
 
-function whatsappApplication(body, applicationId) {
-  const message = ['CreoMela creator application', `Application: ${applicationId}`, `Name: ${body.name}`, `Username: @${body.handle}`, `Instagram: ${body.instagramUrl}`, `WhatsApp: ${body.whatsapp}`, `Phone: ${body.phone}`, `Email: ${body.email}`, `Country: ${body.countryName}`, `State: ${body.stateName}`, `City: ${body.city}`, `Date of birth: ${body.dob}`, 'Status: Active'].join('\n');
-  return 'https://wa.me/66942033973?text=' + encodeURIComponent(message);
-}
-module.exports = { creatorDetails, whatsappApplication };
+module.exports = { creatorDetails };

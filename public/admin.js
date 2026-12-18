@@ -101,6 +101,7 @@ async function adminSettings(){
 }
 async function renderAdminContent(){
  const tab=adminTab();const content=$('#admin-content');if(!content||!adminData)return;
+ if(tab==='verification')return adminVerification();
  if(tab==='create')return adminCreateProfile();
  if(tab==='settings')return adminSettings();
  if(tab==='leads')return renderAdminLeads();
@@ -130,8 +131,8 @@ async function adminFailure(error){
 async function loadAdminData(){adminData=await api('/admin/data');await renderAdminContent()}
 async function adminWorkspace(){
  clearInterval(adminTimer);document.body.classList.remove('public-creator-view');document.body.classList.add('admin-view');
- const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',create:'Create influencer',settings:'Settings'};
- $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['create','＋'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
+ const tab=adminTab();if(tab!==adminLastTab){adminFilters.query='';adminFilters.status='';adminFilters.role='';adminLastTab=tab}const titles={overview:'Overview',inquiries:'Inquiries',users:'Users',leads:'Leads',reports:'Reports',create:'Create influencer',verification:'Verification',settings:'Settings'};
+ $('#app').innerHTML=`<div class="admin-shell"><aside class="admin-sidebar"><a class="logo" href="#admin"><span class="brandmark">CM</span><span class="wordmark">CreoMela</span></a><span class="admin-label">Admin</span><nav>${[['overview','◫'],['inquiries','✉'],['leads','◎'],['users','♙'],['reports','▥'],['create','＋'],['verification','✓'],['settings','⚙']].map(([key,icon])=>`<a href="#admin${key==='overview'?'':'/'+key}" ${tab===key?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${titles[key]}</a>`).join('')}</nav><button class="text-button" id="admin-back-site">Back to website</button></aside><main class="admin-main"><header class="admin-header"><div><h1>${titles[tab]||'Overview'}</h1><p>Manage inquiries, people and collaborations.</p></div><button class="btn secondary" id="admin-refresh">Refresh</button></header><p class="error" id="admin-page-error" role="alert"></p><div id="admin-content"><p role="status">Loading dashboard…</p></div></main></div>`;
  $('#admin-refresh').onclick=()=>loadAdminData().catch(adminFailure);
  $('#admin-back-site').onclick=()=>location.assign('/');
  try{await loadAdminData()}catch(error){await adminFailure(error);return}
@@ -215,3 +216,18 @@ function managedPostThumbnail(post){
 }
 
 function toggleAdminPassword(button){const input=button.previousElementSibling;const show=input.type==='password';input.type=show?'text':'password';button.setAttribute('aria-pressed',String(show));button.setAttribute('aria-label',show?'Hide password':'Show password')}
+
+async function adminVerification(){
+ const content=$('#admin-content');content.innerHTML='<p role="status">Loading profile reviews…</p>';
+ try{
+  const rows=await api('/admin/verification');if(!content.isConnected)return;
+  content.innerHTML=`<section class="admin-panel"><h2>Profile verification</h2><p>Review profile details before assigning a badge. DigiLocker is not connected.</p>
+  ${rows.map((r,i)=>`<article class="verification-row"><div><strong>${esc(r.name)}</strong><p>${esc(r.handle||r.role)} · ${esc(r.status)} ${r.badge?'· '+esc(r.badge):''}</p><p>${esc([r.city,r.category].filter(Boolean).join(' · '))}</p></div>
+  <div><button class="btn secondary" data-review-user="${i}">View profile</button><label>Badge <select data-badge="${i}">${[['blue','Blue · Reviewed profile'],['yellow','Yellow · Major creator'],['red','Red · CreoMela creator'],['green','Green · CreoMela team']].map(([v,l])=>`<option value="${v}" ${r.badge===v?'selected':''}>${l}</option>`).join('')}</select></label>
+  <button class="btn" data-review-approve="${i}">Approve badge</button><button class="btn secondary" data-review-reject="${i}">Decline / remove</button></div></article>`).join('')||'<p>No profiles.</p>'}</section>`;
+  content.querySelectorAll('[data-review-user]').forEach(b=>b.onclick=()=>adminUserDetail(rows[Number(b.dataset.reviewUser)].id));
+  const decide=async(i,status)=>{try{const badge=content.querySelector('[data-badge="'+i+'"]').value;await api('/admin/verification/'+encodeURIComponent(rows[i].id),{method:'PATCH',body:JSON.stringify({status,badge})});await adminVerification();toast('Review updated.')}catch(e){toast(e.message)}};
+  content.querySelectorAll('[data-review-approve]').forEach(b=>b.onclick=()=>decide(Number(b.dataset.reviewApprove),'approved'));
+  content.querySelectorAll('[data-review-reject]').forEach(b=>b.onclick=()=>decide(Number(b.dataset.reviewReject),'rejected'));
+ }catch(e){content.textContent=e.message}
+}
